@@ -4,6 +4,8 @@
 #   1. PCVue missing (or frozen) for StopDelay_s      -> restart
 #   2. PCVue present but HDS missing (or "No answer from HDS process" in the PCVue log)
 #      for StopDelay_s -> stop PCVue (and the HDS), then restart
+# PCVue (shortcut, process, version, log, window texts) is found from the WAGABOX* shortcut on
+# the desktop by PCVue_Install.ps1: zero or several shortcuts = error, nothing is restarted.
 # The actions (test, stop, restart) are in PCVue_Actions.ps1, the log in Log.ps1.
 # All parameters come from the settings file (.psd1); nothing is hard-coded here.
 #
@@ -17,6 +19,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
 $Script:Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'Log.ps1')
+. (Join-Path $PSScriptRoot 'PCVue_Install.ps1')
 . (Join-Path $PSScriptRoot 'PCVue_Actions.ps1')
 . (Join-Path $PSScriptRoot 'Interface.ps1')
 
@@ -35,6 +38,10 @@ function Read-Settings {
     foreach ($section in 'PCVue', 'HDS', 'VersionDialog', 'Watchdog') {
         if (-not $read.ContainsKey($section)) { throw "Section '$section' missing from $Path" }
     }
+    # Settings written for v006 or before (fixed shortcut path): ask for the new format.
+    if (-not $read.PCVue.ContainsKey('ShortcutPattern') -or -not $read.VersionDialog.ContainsKey('TitleKey')) {
+        throw "Settings in an old format (before v007): copy Settings.example.psd1 to $Path again and adapt it"
+    }
     return $read
 }
 
@@ -50,7 +57,7 @@ function Stop-Watchdog {
 #   Level: 'ok' (all is well), 'waiting' (a delay is running), 'error' (restart failed)
 $Script:State = @{
     Pause = $false; Level = 'ok'
-    PCVue = 'Unknown'; HDS = 'Unknown'; Countdown = ''; LastRestart = 'None'
+    PCVue = 'Unknown'; HDS = 'Unknown'; Countdown = ''; LastRestart = 'None'; Install = ''
     GraceUntil = [datetime]::MinValue
     PCVueDownSince = $null; HDSDownSince = $null
     HDSNotConfiguredReported = $false
@@ -74,11 +81,11 @@ function Test-HDS {
     # (an HDS restarted on its own runs without PCVue reconnecting to it: test of 2026-12-01).
     $present = (Get-ProcessState $hds.Process) -ne 'Missing'
     $noAnswer = $false
-    if ($present -and $hds.PCVueLog) {
-        $pcvueStart = (Get-Process -Name $Script:Config.PCVue.Process -ErrorAction SilentlyContinue |
+    if ($present -and $Script:Install.PCVueLog) {
+        $pcvueStart = (Get-Process -Name $Script:Install.Process -ErrorAction SilentlyContinue |
             Sort-Object StartTime | Select-Object -First 1).StartTime
         if ($pcvueStart) {
-            $noAnswer = Test-RecentLogMessage (Resolve-ProjectPath $hds.PCVueLog) $hds.NoAnswerMessage $hds.MessageRecent_s $pcvueStart
+            $noAnswer = Test-RecentLogMessage $Script:Install.PCVueLog $hds.NoAnswerMessage $hds.MessageRecent_s $pcvueStart
         }
     }
     if ($present -and -not $noAnswer) {
@@ -116,7 +123,17 @@ function Invoke-WatchdogPass {
         return
     }
 
-    $pcvueState = Get-ProcessState $pc.Process
+    # No usable shortcut (none, several, broken target): nothing is monitored or restarted.
+    Update-PCVueInstall
+    if ($Script:Install.Error) {
+        $s.PCVue = 'Unknown'; $s.HDS = 'Not checked'
+        $s.PCVueDownSince = $null; $s.HDSDownSince = $null
+        $s.Countdown = $Script:Install.Error
+        $s.Level = 'error'
+        return
+    }
+
+    $pcvueState = Get-ProcessState $Script:Install.Process
     $s.PCVue = switch ($pcvueState) { 'Missing' { 'Stopped' } 'NotResponding' { 'Not responding' } default { 'Running' } }
     $stopped = ($pcvueState -eq 'Missing') -or ($pcvueState -eq 'NotResponding' -and $pc.WatchNotResponding)
 

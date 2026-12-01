@@ -3,9 +3,10 @@
 # Prepare the shortcuts first: powershell -File Tests\Prepare_Tests.ps1
 @{
     PCVue = @{
-        Shortcut = 'Tests\FakePCVue_test.lnk'
-        Process = 'FakePCVue'
-        ProcessesToStop = @('FakePCVue')
+        # The fake shortcut is searched in the Tests folder (its target Tests\FakePCVue.exe gives
+        # the process 'FakePCVue'); the fake folder has no PcVue language file.
+        ShortcutFolders = @('Tests')
+        ShortcutPattern = 'WAGABOX*_test.lnk'
         StopDelay_s = 8
         WatchNotResponding = $true
         StartupGrace_s = 8
@@ -19,6 +20,9 @@
         MessageRecent_s = 90
     }
     VersionDialog = @{
+        ResourceFile = 'svui.dll'
+        TitleKey = 'OpenProjectTitle'
+        ButtonKey = 'OpenProjectStartButton'
         Title = @('Open project', 'Ouvrir un projet')
         Button = @('Start', 'Démarrer')
         MaxWait_s = 20

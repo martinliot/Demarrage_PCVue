@@ -17,7 +17,8 @@ On a supervision PC, PCVue may stop or freeze, and the HDS may go down while PCV
 Every `Period_s` seconds:
 1. PCVue missing or frozen for `PCVue.StopDelay_s` → restart.
 2. PCVue present but HDS missing for `HDS.StopDelay_s` → stop PCVue, then restart.
-3. Restart = forced stop of `ProcessesToStop`, launch of the `.lnk` shortcut as is, then for `VersionDialog.MaxWait_s`: if a window whose title contains `Title` appears, click on the button `Button` (UI Automation, InvokePattern). Then a grace period `StartupGrace_s` without monitoring.
+0. PCVue is found from the only `WAGABOX*.lnk` shortcut of the desktop (`PCVue_Install.ps1`, re-read at each pass): process, version, `Trace.log`, version window texts. None or several = error, nothing is monitored or restarted.
+3. Restart = forced stop of the PCVue process and the HDS, launch of the `.lnk` shortcut as is, then for `VersionDialog.MaxWait_s`: if a window whose title contains one of the titles read in PcVue (or `Title`) appears, click on its start button (UI Automation, InvokePattern). Then a grace period `StartupGrace_s` without monitoring.
 4. Each event → dated line in `Logs\YYYY-MM-DD.log` + icon / window updated.
 
 Autostart: shortcut in the Startup folder of the Windows session (`shell:startup`): native, visible, no administrator rights, and in the operator's session (required to launch a graphical application).
@@ -31,7 +32,7 @@ Démarrage PCVue\
   Settings.psd1                 real site values, not tracked
   Start_Watchdog.cmd            double-click
   Install_Autostart.cmd         creates / removes the shortcut in shell:startup
-  scripts\  Watchdog.ps1  PCVue_Actions.ps1  Interface.ps1  Log.ps1
+  scripts\  Watchdog.ps1  PCVue_Install.ps1  PCVue_Actions.ps1  Interface.ps1  Log.ps1
   Logs\                         one file per day
   Tests\                        simulation (fake PCVue, fake HDS, fake version window)
 ```
@@ -57,12 +58,14 @@ Démarrage PCVue\
   beforehand (`ProcessesToStop = @('sv32','HDS')`), and a present HDS counts as stopped if this message is
   recent (`MessageRecent_s`) and later than the PCVue start (v004).
 - 2026-12-01 — Project translated to English (UI, logs, settings keys, file names) at Martin's request; old Reglages.psd1 and Journal\ kept untracked on disk.
+- 2026-12-01 — WAGABOXU11 test: no "Open project" window on this PC (project format `CurrentFormat` 15200 in `.svproject` = PcVue 15.2 installed); the window appears on a machine whose PcVue version differs from the project. The click on the real window is still to be checked there.
+- 2026-12-01 — Standard install (v007), Martin's answers: the shortcut is the only `WAGABOX*.lnk` on the session desktop or the public desktop; several or none = error, nothing restarted (no guess). The PcVue version (15, 15.2, 16) is deduced from the shortcut target: process = exe name, log = `Bin\Log Files\Trace.log`, version read from the exe. The version window texts are read in the language files of that PcVue (`svui.dll` + `<language>\svui.resources.dll`, keys `OpenProjectTitle` / `OpenProjectStartButton`, all languages) and the settings lists are added. Limit: .NET cannot load two files with the same name in one process, so if the shortcut moves to another PcVue version while the watchdog runs, the settings lists are used until the watchdog is restarted (warning in the log). Only PcVue 15.2 is installed on the development PC: 15.0 and 16 are not tested.
 
 ## To be provided by Martin from the supervision PC (not blocking, values go in the settings)
 1. ~~Process names~~ — 2026-12-01: read in PcVue 15.2 (`...\PcVue 15\Bin`): PCVue = `sv32`, HDS = `HDS`
    (processes, no Windows service). The shortcuts launch `sv32.exe -s -b <PcVue folder> -station_number N -p <project>`.
 2. ~~Shortcut path~~ — 2026-12-01: filled in `Settings.psd1` (not tracked) for the first test.
-3. ~~Screenshot of the version window~~ — 2026-12-01: Martin's screenshot ("Open project", buttons "Start" / "Exit = 89"); French texts read in PcVue 15.2 resources (`Binr\svui.resources.dll`): "Ouvrir un projet", "&Démarrer" / "&Quitter". The Exit button counts down and closes PCVue if nobody clicks. Title and Button are now lists (v006).
+3. ~~Screenshot of the version window~~ — 2026-12-01: Martin's screenshot ("Open project", buttons "Start" / "Exit = 89"); French texts read in PcVue 15.2 resources (`Bin\fr\svui.resources.dll`): "Ouvrir un projet", "&Démarrer" / "&Quitter". The Exit button counts down and closes PCVue if nobody clicks. Title and Button are now lists (v006).
 
 ## Proposal (to be validated, not requested, NOT implemented)
 - Anti-loop safeguard: beyond `MaxRestartsPerHour` (e.g. 3), no more attempts and the icon turns to error.

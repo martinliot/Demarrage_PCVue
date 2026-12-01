@@ -1,6 +1,7 @@
 ﻿# PCVue_Actions.ps1 - Everything that touches PCVue and the HDS: test, stop, restart.
 # File loaded by Watchdog.ps1 (dot-sourced). It uses:
 #   $Script:Config   the settings read from the .psd1 file
+#   $Script:Install  the PCVue installation found from the desktop shortcut (PCVue_Install.ps1)
 #   $Script:State    the shared state (see Watchdog.ps1)
 #   Write-Log, Resolve-ProjectPath, Update-Interface   (Log.ps1, Watchdog.ps1, Interface.ps1)
 
@@ -99,11 +100,12 @@ function Test-ButtonName {
 # Returns $true if the button was clicked.
 function Confirm-VersionDialog {
     $vd = $Script:Config.VersionDialog
-    $titles = @($vd.Title); $buttons = @($vd.Button)
-    Write-Log "Waiting for window '$($titles -join "' / '")' (button '$($buttons -join "' / '")') for up to $($vd.MaxWait_s) s"
+    # Texts of the installed PcVue version + those of the settings (see PCVue_Install.ps1).
+    $titles = @($Script:Install.Titles); $buttons = @($Script:Install.Buttons)
+    Write-Log "Waiting for the 'Open project' version window for up to $($vd.MaxWait_s) s"
     $limit = (Get-Date).AddSeconds($vd.MaxWait_s)
     while ((Get-Date) -lt $limit -and -not $Script:StopRequested) {
-        $button = Find-WindowButton $titles $buttons $Script:Config.PCVue.Process
+        $button = Find-WindowButton $titles $buttons $Script:Install.Process
         if ($button) {
             $name = $button.Current.Name
             try {
@@ -130,7 +132,11 @@ function Restart-PCVue {
     $s  = $Script:State
     Write-Log "Restarting PCVue: $Reason" 'WARNING'
 
-    $shortcut = Resolve-ProjectPath $pc.Shortcut
+    # Shortcut and process found on the desktop (PCVue_Install.ps1); the HDS is stopped too
+    # because an HDS left alone does not reconnect to the new PCVue.
+    $shortcut = $Script:Install.Shortcut
+    $toStop = @($Script:Install.Process)
+    if ($Script:Config.HDS.Process -and $Script:Config.HDS.Process -ne 'TO_FILL_IN') { $toStop += $Script:Config.HDS.Process }
     $s.PCVueDownSince = $null
     $s.HDSDownSince   = $null
     # During the restart the watchdog is suspended (DoEvents lets the timer run).
@@ -139,14 +145,14 @@ function Restart-PCVue {
 
     try {
         # Without a valid shortcut nothing is stopped: we do not want to kill PCVue without being able to restart it.
-        if (-not (Test-Path -LiteralPath $shortcut)) {
+        if (-not $shortcut -or -not (Test-Path -LiteralPath $shortcut)) {
             Write-Log "Shortcut not found: $shortcut. Nothing was stopped or restarted." 'ERROR'
             $s.Level = 'error'
             $s.Countdown = 'Restart impossible: shortcut not found'
             return
         }
 
-        Stop-ProcessList $pc.ProcessesToStop
+        Stop-ProcessList $toStop
         try {
             Start-Process -FilePath $shortcut -ErrorAction Stop
         } catch {

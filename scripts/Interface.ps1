@@ -134,7 +134,7 @@ function Update-Interface {
     $Script:PauseMenuItem.Text = if ($s.Pause) { 'Resume' } else { 'Pause' }
 
     if (-not $Script:Window.Visible) { return }
-    $Script:PCVueLabel.Text       = 'PCVue: ' + $s.PCVue
+    $Script:PCVueLabel.Text       = 'PCVue: ' + $s.PCVue + $(if ($s.Install) { '   (' + $s.Install + ')' })
     $Script:HDSLabel.Text         = 'HDS: ' + $s.HDS
     $Script:CountdownLabel.Text   = 'Countdown: ' + $s.Countdown
     $Script:LastRestartLabel.Text = 'Last restart: ' + $s.LastRestart

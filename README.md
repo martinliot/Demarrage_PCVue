@@ -4,19 +4,20 @@ PowerShell 5.1 watchdog for a PCVue supervision PC (project folder: "Démarrage 
 
 ## What it is for
 
+- Finds PCVue on its own: the only shortcut whose name starts with `WAGABOX` on the desktop (session or public). Its target gives the PcVue folder, version (15, 15.2, 16...), process and log. No shortcut, or several: error, nothing is restarted.
 - Monitors PCVue: process missing, or "not responding" (each criterion can be switched on or off). After a delay, it restarts PCVue's shortcut.
 - Monitors the HDS, but only while PCVue is running. PCVue present and HDS missing (or a recent "No answer from HDS process" in PCVue's log) for a delay: PCVue and the HDS are stopped, then PCVue is restarted.
-- Confirms, in place of the operator, the "higher / lower version" window: it clicks the chosen button in the window whose title is set in the settings.
+- Confirms, in place of the operator, the "Open project" window (project made with a higher / lower PcVue version): it clicks "Start". The title and button texts are read in the language files of the installed PcVue, plus the lists of the settings.
 - Three ways to see it: in the background with a log, an icon near the clock, a small status window.
 
-No site data is in the repository: everything is set in `Settings.psd1` (not tracked).
+No site data is in the repository: the standard settings work on every machine; local changes go in `Settings.psd1` (not tracked).
 
 ## Step-by-step installation
 
 1. Copy the project folder to the supervision PC.
-2. Double-click `Start_Watchdog.cmd` once: it creates `Settings.psd1` from `Settings.example.psd1`. Then close the watchdog (icon > Quit).
-3. Open `Settings.psd1` in Notepad and fill in at least: `PCVue.Shortcut` (path of PCVue's .lnk shortcut) and `HDS.Process` (see below). Save.
-4. Double-click `Start_Watchdog.cmd`. An icon appears near the clock (possibly inside the "Show hidden icons" arrow).
+2. Check that the desktop holds exactly ONE PCVue shortcut whose name starts with `WAGABOX` (e.g. `WAGABOXU11.lnk`).
+3. Double-click `Start_Watchdog.cmd`: it creates `Settings.psd1` from `Settings.example.psd1` (nothing to fill in) and starts. An icon appears near the clock (possibly inside the "Show hidden icons" arrow).
+4. Check the log `Logs\YYYY-MM-DD.log`: a line "PCVue found: shortcut ... (PcVue 15.2.11, project '...')". A red icon and "No shortcut" / "Several shortcuts" = fix the desktop (the watchdog re-reads it every few seconds).
 5. Autostart at session logon: double-click `Install_Autostart.cmd` (creates a shortcut in the user's Startup folder). To remove it: `Install_Autostart.cmd remove`.
 
 ## Common tasks (file `Settings.psd1`)
@@ -25,14 +26,12 @@ No site data is in the repository: everything is set in `Settings.psd1` (not tra
 |---|---|
 | The delay before restart if PCVue is missing | `PCVue.StopDelay_s` |
 | The delay before restart if the HDS is missing | `HDS.StopDelay_s` |
-| The shortcut that restarts PCVue | `PCVue.Shortcut` |
-| The PCVue process name | `PCVue.Process` (PcVue 15: `sv32`) |
+| Where the PCVue shortcut is searched, and its name | `PCVue.ShortcutFolders` (`Desktop`, `CommonDesktopDirectory` or folder paths), `PCVue.ShortcutPattern` (`WAGABOX*.lnk`) |
 | The HDS process name | `HDS.Process` (PcVue 15: `HDS`; if it is `TO_FILL_IN`, the HDS is not monitored and the log says so) |
 | Switch HDS monitoring on or off | `HDS.Enabled` |
-| Detect an HDS that is present but no longer answers PCVue | `HDS.PCVueLog` (PCVue's `Trace.log`; empty = check disabled), `HDS.NoAnswerMessage`, `HDS.MessageRecent_s` |
-| The processes killed before a restart | `PCVue.ProcessesToStop` (PCVue and the HDS: an HDS left alone does not reconnect) |
+| Detect an HDS that is present but no longer answers PCVue | `HDS.PCVueLog` (`Log Files\Trace.log`, relative to the PcVue Bin folder; empty = check disabled), `HDS.NoAnswerMessage`, `HDS.MessageRecent_s` |
 | Whether a "not responding" PCVue counts as stopped | `PCVue.WatchNotResponding` |
-| The texts of the version window ("Open project" / "Ouvrir un projet", button "Start" / "Démarrer") | `VersionDialog.Title`, `VersionDialog.Button` (lists: one text per PCVue language); `VersionDialog.MaxWait_s` for how long it is watched |
+| The texts of the version window | Read in PcVue: `VersionDialog.ResourceFile` (`svui.dll`), `TitleKey`, `ButtonKey`; added texts: `VersionDialog.Title`, `VersionDialog.Button`; `VersionDialog.MaxWait_s` for how long it is watched |
 | The grace delay after a restart | `PCVue.StartupGrace_s` |
 | The time between two checks | `Watchdog.Period_s` |
 | The log folder | `Watchdog.LogFolder` |
@@ -42,7 +41,7 @@ After a change: icon > Quit, then start `Start_Watchdog.cmd` again.
 
 ### Finding a process name
 
-Open Task Manager (Ctrl+Shift+Esc), "Details" tab. The "Name" column gives the process name; write this name without `.exe` in the settings.
+Only needed for the HDS (`HDS.Process`; the PCVue process comes from the shortcut). Open Task Manager (Ctrl+Shift+Esc), "Details" tab. The "Name" column gives the process name; write this name without `.exe` in the settings.
 
 ## The scripts
 
@@ -52,6 +51,7 @@ Open Task Manager (Ctrl+Shift+Esc), "Details" tab. The "Name" column gives the p
 | `Install_Autostart.cmd` | Adds (or removes, with `remove`) the autostart. |
 | `Settings.example.psd1` | Commented settings template (tracked). |
 | `scripts\Watchdog.ps1` | Main program: timer, decisions, single instance. Option `-Settings <path>`. |
+| `scripts\PCVue_Install.ps1` | Finds the WAGABOX* shortcut and deduces PcVue folder, version, process, log and version window texts. |
 | `scripts\PCVue_Actions.ps1` | Test, stop and restart PCVue; click the version window (UI Automation). |
 | `scripts\Interface.ps1` | Notification icon, menu, status window. |
 | `scripts\Log.ps1` | Writing the log `Logs\YYYY-MM-DD.log` and purging old ones. |
@@ -66,9 +66,9 @@ Documents: `SPECIFICATIONS.md`, `PLAN.md`, `CONVENTIONS.md`, `CHANGELOG.md`, `CL
 
 These tests open windows and drive buttons: do them when the PC is free. They do not use the real PCVue.
 
-1. Open PowerShell in the project folder and run `Tests\Prepare_Tests.ps1` (creates `FakePCVue.exe`, `FakeHDS.exe`, `FakePCVue_test.lnk`, not tracked).
+1. Open PowerShell in the project folder and run `Tests\Prepare_Tests.ps1` (creates `FakePCVue.exe`, `FakeHDS.exe`, `WAGABOX_FakePCVue_test.lnk`, not tracked).
 2. Start the test watchdog: `powershell -ExecutionPolicy Bypass -File scripts\Watchdog.ps1 -Settings Tests\Settings.test.psd1`.
-3. Start the fake PCVue: double-click `Tests\FakePCVue_test.lnk`. Click "Start" in the version window, or leave it (step 6).
+3. Start the fake PCVue: double-click `Tests\WAGABOX_FakePCVue_test.lnk`. Click "Start" in the version window, or leave it (step 6).
 4. Restart after a stop: close the "Fake PCVue" window. Wait about 8 s. In `Tests\Logs\`, the log must show "PCVue: Stopped...", "Restarting PCVue", "Shortcut launched".
 5. HDS: run `Tests\FakeHDS.exe -NoProfile -Command "Start-Sleep 600"`, then close it while PCVue is running: "HDS missing while PCVue is running", then PCVue is restarted.
 6. Version window: after a restart, the "Open project" window must be confirmed on its own. Log: "Version window confirmed: button 'Start' clicked". The file `%TEMP%\FakeVersion_answer.txt` contains "OK".

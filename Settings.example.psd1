@@ -3,19 +3,20 @@
 # automatically if Settings.psd1 does not exist.
 #
 # Format: PowerShell data file. Text between apostrophes, numbers without quotes,
-# $true / $false for yes / no. Values 'TO_FILL_IN' must be completed on the supervision PC.
-# A relative path is read from the project folder.
+# $true / $false for yes / no. A relative path is read from the project folder.
+# Standard install: nothing to change, the WAGABOX* shortcut of the desktop is found automatically.
 @{
     # --- PCVue --------------------------------------------------------------
     PCVue = @{
-        # Shortcut that starts PCVue (the project name, the station number... are INSIDE this shortcut).
-        Shortcut = 'C:\TO_FILL_IN\PCVue.lnk'
-
-        # PCVue process name, without .exe (PcVue 15: sv32.exe in ...\PcVue 15\Bin).
-        Process = 'sv32'
-
-        # Processes killed before restarting: PCVue and its HDS (an HDS left alone does not reconnect).
-        ProcessesToStop = @('sv32', 'HDS')
+        # Where to look for the shortcut that starts PCVue: Windows special folder names
+        # ('Desktop' = desktop of the session, even redirected to OneDrive; 'CommonDesktopDirectory'
+        # = public desktop) or folder paths. Exactly ONE shortcut must match ShortcutPattern:
+        # none or several = error, nothing is restarted.
+        ShortcutFolders = @('Desktop', 'CommonDesktopDirectory')
+        # Shortcut name (* = any text). The project, the station number... are INSIDE the shortcut;
+        # its target (sv32.exe of PcVue 15, 15.2, 16...) gives the PcVue folder, version and process.
+        # Before a restart, the process of this target and the HDS process are stopped.
+        ShortcutPattern = 'WAGABOX*.lnk'
 
         # Seconds PCVue must stay stopped before it is restarted.
         StopDelay_s = 60
@@ -37,8 +38,9 @@
         StopDelay_s = 120
 
         # The HDS also counts as stopped when PCVue writes this message in its log (HDS present
-        # but no longer linked to PCVue). Empty PCVueLog = check disabled.
-        PCVueLog = 'C:\ARC Informatique\PcVue 15\Bin\Log Files\Trace.log'
+        # but no longer linked to PCVue). PCVueLog is relative to the folder of the PCVue executable
+        # (its Bin folder, whatever the version). Empty PCVueLog = check disabled.
+        PCVueLog = 'Log Files\Trace.log'
         NoAnswerMessage = 'No answer from HDS process'
         # The message counts if it is less than X s old (PCVue repeats it every minute).
         MessageRecent_s = 90
@@ -46,11 +48,18 @@
 
     # --- "Higher / lower version" window when PCVue starts ------------------
     VersionDialog = @{
-        # Window title, one text per PCVue language (read from PcVue 15.2 resources, svui.dll:
-        # "Open project" / "Ouvrir un projet"). A window matches if its title contains one of them.
+        # The title and the button are read in the language files of the installed PcVue (all
+        # languages): ResourceFile in its Bin folder and <language>\svui.resources.dll, keys TitleKey
+        # and ButtonKey (PcVue 15.2: "Open project" / "Ouvrir un projet", "&Start" / "&Démarrer").
+        # Empty ResourceFile = only the Title / Button lists below are used.
+        ResourceFile = 'svui.dll'
+        TitleKey = 'OpenProjectTitle'
+        ButtonKey = 'OpenProjectStartButton'
+        # Texts added to those read in PcVue (in case a version stores them elsewhere).
+        # A window matches if its title contains one of the Title texts.
         Title = @('Open project', 'Ouvrir un projet')
-        # Button to click to start the project ("&Start" / "&Démarrer" in PcVue; the '&' is ignored).
-        # The other button, "Exit = 89", counts down and closes PCVue if nobody clicks.
+        # Button to click to start the project (the '&' is ignored). The other button,
+        # "Exit = 89", counts down and closes PCVue if nobody clicks.
         Button = @('Start', 'Démarrer')
         # Seconds during which this window is watched for after the launch.
         MaxWait_s = 120

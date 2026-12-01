@@ -1,5 +1,5 @@
 ﻿# Fake_Version_Dialog.ps1 - Plays the start of PCVue with its "higher / lower version" question.
-# Launched by FakePCVue_test.lnk (with FakePCVue.exe, a renamed copy of powershell.exe):
+# Launched by WAGABOX_FakePCVue_test.lnk (with FakePCVue.exe, a renamed copy of powershell.exe):
 #   1. shows a copy of the real window (title "Open project", buttons "&Start" / "E&xit") and
 #      waits for a click;
 #   2. writes the answer in %TEMP%\FakeVersion_answer.txt (the proof that the button was clicked);
