@@ -17,6 +17,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $Script:Racine = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'Journal.ps1')
 . (Join-Path $PSScriptRoot 'Actions_PCVue.ps1')
+. (Join-Path $PSScriptRoot 'Interface.ps1')
 
 # Un chemin relatif dans les réglages est lu à partir du dossier du projet.
 function Resoudre-Chemin {
@@ -40,6 +41,7 @@ function Lire-Reglages {
 function Arreter-Surveillance {
     $Script:ArretDemande = $true
     $Script:Timer.Stop()
+    Fermer-Interface
     [System.Windows.Forms.Application]::Exit()
 }
 
@@ -142,7 +144,8 @@ if (-not $Script:Verrou.WaitOne(0)) {
 
 try {
     if (-not $Reglages) { $Reglages = Join-Path $Script:Racine 'Reglages.psd1' }
-    $Script:Config = Lire-Reglages (Resoudre-Chemin $Reglages)
+    $Script:CheminReglages = Resoudre-Chemin $Reglages
+    $Script:Config = Lire-Reglages $Script:CheminReglages
     $Script:DossierJournal = Resoudre-Chemin $Script:Config.Surveillance.DossierJournal
     $Script:JoursGardes = $Script:Config.Surveillance.JoursJournalGardes
     Ecrire-Journal "Surveillance démarrée (réglages : $Reglages)"
@@ -150,11 +153,13 @@ try {
     $Script:Timer = New-Object System.Windows.Forms.Timer
     $Script:Timer.Interval = [int]($Script:Config.Surveillance.Periode_s * 1000)
     $Script:Timer.Add_Tick({
-        try { Surveiller-Une-Fois }
+        try { Surveiller-Une-Fois; Actualiser-Interface }
         catch { Ecrire-Journal "Erreur pendant la surveillance : $($_.Exception.Message)" 'ERREUR' }
     })
+    Initialiser-Interface
     $Script:Timer.Start()
     Surveiller-Une-Fois
+    Actualiser-Interface
     [System.Windows.Forms.Application]::Run()
 }
 catch {
@@ -162,6 +167,7 @@ catch {
     exit 2
 }
 finally {
+    Fermer-Interface
     Ecrire-Journal 'Surveillance arrêtée'
     $Script:Verrou.ReleaseMutex()
 }

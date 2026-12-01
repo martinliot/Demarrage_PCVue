@@ -69,6 +69,7 @@ function Valider-FenetreVersion {
                 Ecrire-Journal "Clic impossible sur '$($fv.Bouton)' : $($_.Exception.Message)" 'ERREUR'
             }
         }
+        Actualiser-Interface
         [System.Windows.Forms.Application]::DoEvents()
         Start-Sleep -Milliseconds 500
     }
