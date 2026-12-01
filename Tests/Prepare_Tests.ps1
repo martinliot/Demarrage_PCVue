@@ -1,7 +1,7 @@
 ﻿# Prepare_Tests.ps1 - Prepares the simulation (without PCVue) in the Tests folder.
 # Creates (not tracked: they contain paths of the PC):
 #   FakePCVue.exe, FakeHDS.exe  renamed copies of powershell.exe, to get a process name of their own
-#   FakePCVue_test.lnk          shortcut that starts the fake PCVue: Yes / No version question,
+#   FakePCVue_test.lnk          shortcut that starts the fake PCVue: "Open project" version window,
 #                               then a small window that stays alive (Fake_Version_Dialog.ps1)
 # Why not Notepad / Paint: on Windows 11 they are Store applications that reopen the user's
 # tabs and cannot be driven like a plain process.

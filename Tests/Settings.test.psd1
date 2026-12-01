@@ -19,8 +19,8 @@
         MessageRecent_s = 90
     }
     VersionDialog = @{
-        Title = 'PcVue - version choice'
-        Button = 'Yes'
+        Title = @('Open project', 'Ouvrir un projet')
+        Button = @('Start', 'Démarrer')
         MaxWait_s = 20
     }
     Watchdog = @{

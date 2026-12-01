@@ -47,23 +47,51 @@ function Stop-ProcessList {
     }
 }
 
-# Looks among the open windows for one whose title contains $Title and that holds a button
-# named $Button (UI Automation). Returns the button, or $null.
+# $true if $Name contains one of the $Texts (case ignored).
+function Test-NameContains {
+    param([string]$Name, [string[]]$Texts)
+    if (-not $Name) { return $false }
+    foreach ($t in $Texts) { if ($Name.IndexOf($t, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true } }
+    return $false
+}
+
+# Looks for a window whose title contains one of $Titles and that holds a button named one of
+# $Buttons (UI Automation). Button names are compared without '&' (keyboard shortcut mark) and
+# from their start, so "Start" also matches "&Start". The window is searched among the desktop
+# windows and, for the windows of the $ProcessName process, among their child windows (a dialog
+# owned by PCVue may sit under its main window). Returns the button, or $null.
 function Find-WindowButton {
-    param([string]$Title, [string]$Button)
-    $root = [System.Windows.Automation.AutomationElement]::RootElement
-    $condition = New-Object System.Windows.Automation.AndCondition(
-        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $Button)),
-        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
-    $windows = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
-    foreach ($window in $windows) {
-        $name = $window.Current.Name
-        if ($name -and $name.IndexOf($Title, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
-            $found = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-            if ($found) { return $found }
+    param([string[]]$Titles, [string[]]$Buttons, [string]$ProcessName)
+    $ae = [System.Windows.Automation.AutomationElement]
+    $isButton = New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+    $isWindow = New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
+    $pids = @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | ForEach-Object Id)
+
+    $candidates = New-Object System.Collections.ArrayList
+    foreach ($w in $ae::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+        [void]$candidates.Add($w)
+        if ($pids -contains $w.Current.ProcessId) {
+            foreach ($c in $w.FindAll([System.Windows.Automation.TreeScope]::Children, $isWindow)) { [void]$candidates.Add($c) }
+        }
+    }
+    foreach ($window in $candidates) {
+        if (-not (Test-NameContains $window.Current.Name $Titles)) { continue }
+        foreach ($b in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isButton)) {
+            if (Test-ButtonName $b.Current.Name $Buttons) { return $b }
         }
     }
     return $null
+}
+
+# $true if the button name, without '&', starts with one of the $Buttons texts (case ignored).
+function Test-ButtonName {
+    param([string]$Name, [string[]]$Buttons)
+    $clean = ([string]$Name).Replace('&', '').Trim()
+    if (-not $clean) { return $false }
+    foreach ($text in $Buttons) {
+        if ($clean.StartsWith($text.Replace('&', ''), [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
 }
 
 # After the launch: watches for VersionDialog.MaxWait_s seconds for the "higher / lower version"
@@ -71,17 +99,19 @@ function Find-WindowButton {
 # Returns $true if the button was clicked.
 function Confirm-VersionDialog {
     $vd = $Script:Config.VersionDialog
-    Write-Log "Waiting for window '$($vd.Title)' (button '$($vd.Button)') for up to $($vd.MaxWait_s) s"
+    $titles = @($vd.Title); $buttons = @($vd.Button)
+    Write-Log "Waiting for window '$($titles -join "' / '")' (button '$($buttons -join "' / '")') for up to $($vd.MaxWait_s) s"
     $limit = (Get-Date).AddSeconds($vd.MaxWait_s)
     while ((Get-Date) -lt $limit -and -not $Script:StopRequested) {
-        $button = Find-WindowButton $vd.Title $vd.Button
+        $button = Find-WindowButton $titles $buttons $Script:Config.PCVue.Process
         if ($button) {
+            $name = $button.Current.Name
             try {
                 $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                Write-Log "Version window confirmed: button '$($vd.Button)' clicked"
+                Write-Log "Version window confirmed: button '$name' clicked"
                 return $true
             } catch {
-                Write-Log "Cannot click '$($vd.Button)': $($_.Exception.Message)" 'ERROR'
+                Write-Log "Cannot click '$name': $($_.Exception.Message)" 'ERROR'
             }
         }
         Update-Interface

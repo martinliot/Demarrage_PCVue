@@ -11,3 +11,4 @@ One line per version. A version = one commit + one git tag `vNNN`, pushed to `ma
 | v003b | 2026-12-01 | HDS process known (`HDS.exe` of PcVue 15.2): default value `HDS` in the settings template; PLAN and README updated. |
 | v004 | 2026-12-01 | HDS present but "No answer from HDS process" in the PCVue log = HDS stopped; the HDS is killed with PCVue before the restart (an HDS restarted alone does not reconnect, real test). |
 | v005 | 2026-12-01 | Whole project translated to English: interface, log messages, settings keys, file and function names, docs. |
+| v006 | 2026-12-01 | Real version window: "Open project" / "Ouvrir un projet", button "Start" / "Démarrer" (texts read in PcVue resources); Title and Button accept several texts, '&' ignored, dialog also searched under the PCVue windows; fake test window copies the real one. |

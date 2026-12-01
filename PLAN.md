@@ -62,7 +62,7 @@ Démarrage PCVue\
 1. ~~Process names~~ — 2026-12-01: read in PcVue 15.2 (`...\PcVue 15\Bin`): PCVue = `sv32`, HDS = `HDS`
    (processes, no Windows service). The shortcuts launch `sv32.exe -s -b <PcVue folder> -station_number N -p <project>`.
 2. ~~Shortcut path~~ — 2026-12-01: filled in `Settings.psd1` (not tracked) for the first test.
-3. Screenshot of the "higher / lower version" window (title + exact text of the button to click).
+3. ~~Screenshot of the version window~~ — 2026-12-01: Martin's screenshot ("Open project", buttons "Start" / "Exit = 89"); French texts read in PcVue 15.2 resources (`Binr\svui.resources.dll`): "Ouvrir un projet", "&Démarrer" / "&Quitter". The Exit button counts down and closes PCVue if nobody clicks. Title and Button are now lists (v006).
 
 ## Proposal (to be validated, not requested, NOT implemented)
 - Anti-loop safeguard: beyond `MaxRestartsPerHour` (e.g. 3), no more attempts and the icon turns to error.

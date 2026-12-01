@@ -90,11 +90,11 @@ function Test-HDS {
     $s.HDS = if ($noAnswer) { 'Not answering PCVue' } else { 'Missing' }
     if (-not $s.HDSDownSince) {
         $s.HDSDownSince = Get-Date
-        Write-Log "HDS $($s.HDS.ToLower()) while PCVue is running: restarting PCVue in $($hds.StopDelay_s) s if it does not come back" 'WARNING'
+        Write-Log "HDS $([char]::ToLower($s.HDS[0]) + $s.HDS.Substring(1)) while PCVue is running: restarting PCVue in $($hds.StopDelay_s) s if it does not come back" 'WARNING'
     }
     $since = [int]((Get-Date) - $s.HDSDownSince).TotalSeconds
     if ($since -ge $hds.StopDelay_s) { return $true }
-    $s.Countdown = "HDS $($s.HDS.ToLower()) for $since s (restart at $($hds.StopDelay_s) s)"
+    $s.Countdown = "HDS $([char]::ToLower($s.HDS[0]) + $s.HDS.Substring(1)) for $since s (restart at $($hds.StopDelay_s) s)"
     $s.Level = 'waiting'
     return $false
 }
@@ -137,7 +137,7 @@ function Invoke-WatchdogPass {
     if ($s.PCVueDownSince) { Write-Log 'PCVue active again' }
     $s.PCVueDownSince = $null
 
-    if (Test-HDS) { Restart-PCVue "HDS $($s.HDS.ToLower()) for $($Script:Config.HDS.StopDelay_s) s while PCVue is running"; return }
+    if (Test-HDS) { Restart-PCVue "HDS $([char]::ToLower($s.HDS[0]) + $s.HDS.Substring(1)) for $($Script:Config.HDS.StopDelay_s) s while PCVue is running"; return }
     if (-not $s.HDSDownSince) { $s.Countdown = 'All is well'; $s.Level = 'ok' }
 }
 

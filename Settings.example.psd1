@@ -46,11 +46,12 @@
 
     # --- "Higher / lower version" window when PCVue starts ------------------
     VersionDialog = @{
-        # Part of the window title (to be confirmed with a screenshot on the supervision PC).
-        Title = 'PcVue'
-        # Exact text of the button to click to confirm the start. It depends on PCVue's language
-        # (French PCVue: 'Oui'): confirm it with a screenshot on the supervision PC.
-        Button = 'Yes'
+        # Window title, one text per PCVue language (read from PcVue 15.2 resources, svui.dll:
+        # "Open project" / "Ouvrir un projet"). A window matches if its title contains one of them.
+        Title = @('Open project', 'Ouvrir un projet')
+        # Button to click to start the project ("&Start" / "&Démarrer" in PcVue; the '&' is ignored).
+        # The other button, "Exit = 89", counts down and closes PCVue if nobody clicks.
+        Button = @('Start', 'Démarrer')
         # Seconds during which this window is watched for after the launch.
         MaxWait_s = 120
     }
