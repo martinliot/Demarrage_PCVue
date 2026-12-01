@@ -13,6 +13,7 @@ Une petite application locale qui surveille PCVue et l'HDS sur un PC de supervis
 | E3 | PCVue arrêté pendant `PCVue.TempoArret_s` → relance. La tempo est un réglage. | Journal : « Relance de PCVue » après la tempo, pas avant. |
 | E4 | Relancer = arrêt forcé des processus listés puis lancement du raccourci `.lnk` tel quel (nom du projet, n° de station… restent dans le raccourci). | Le raccourci de test est relancé, les anciens processus ont disparu. |
 | E5 | L'HDS est surveillé seulement si PCVue tourne. PCVue présent et HDS absent pendant `HDS.TempoArret_s` → PCVue est arrêté puis relancé. | Fermer le faux HDS : le faux PCVue change de numéro de processus. |
+| E5b | L'HDS compte aussi comme arrêté s'il est présent mais que PCVue écrit « No answer from HDS process » dans `Trace.log` (message récent et postérieur au démarrage de PCVue). Avant une relance, l'HDS est tué avec PCVue. | Test sans fenêtre de `Test-MessageRecent` sur un faux journal (5 cas) et sur le vrai `Trace.log`. |
 | E6 | Tant que le nom du processus HDS n'est pas renseigné, le journal le dit clairement et rien n'est relancé pour l'HDS. | Ligne « HDS non configuré » dans le journal. |
 | E7 | Au lancement, une fenêtre « version supérieure / antérieure » peut apparaître : on clique le bouton nommé (`FenetreVersion.Titre` + `Bouton`) par UI Automation. | Fausse fenêtre Oui/Non : bouton « Oui » cliqué et journalisé. |
 | E8 | Après une relance, un délai de grâce `TempoDemarrage_s` évite de relancer pendant que PCVue démarre. | Aucune relance dans le journal pendant le délai. |

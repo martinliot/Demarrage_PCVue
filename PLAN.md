@@ -50,6 +50,13 @@ Démarrage PCVue\
 | Un script de plus : `scripts\Journal.ps1` | Une responsabilité par script : le journal n'est ni la boucle ni les actions. |
 | Réglages relatifs | Un chemin relatif dans les réglages (ex. `Tests\...`) est lu à partir du dossier du projet. |
 
+## Décisions datées
+- 2026-12-01 — Essai réel (PcVue 15.2, projet WAGABOXU5) : HDS tué → PCVue relancé après 120 s, OK.
+  HDS relancé seul : il tourne (serveur DCOM `HDS.exe -Embedding`) mais PCVue ne s'y reconnecte pas
+  (`Trace.log` : « No answer from HDS process » chaque minute). Donc : on relance toujours PCVue, on tue aussi
+  l'HDS avant (`ProcessusAArreter = @('sv32','HDS')`), et un HDS présent compte comme arrêté si ce message est
+  récent (`MessageRecent_s`) et postérieur au démarrage de PCVue (v004).
+
 ## À fournir par Martin depuis le PC de supervision (non bloquant, valeurs dans les réglages)
 1. ~~Noms des processus~~ — 2026-12-01 : lus dans PcVue 15.2 (`...\PcVue 15\Bin`) : PCVue = `sv32`, HDS = `HDS`
    (processus, pas de service Windows). Les raccourcis lancent `sv32.exe -s -b <dossier PcVue> -station_number N -p <projet>`.

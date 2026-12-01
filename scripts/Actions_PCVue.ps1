@@ -15,6 +15,21 @@ function Get-EtatProcessus {
     return 'Ok'
 }
 
+# Renvoie $true si PCVue a écrit $Message dans son journal $Journal depuis moins de $Recent_s
+# secondes, et après $Apres (démarrage de PCVue : un vieux message d'avant la relance ne compte pas).
+# Lignes de PCVue : « 2026/12/01,12:02:31.560,8,F,,8000,,155,No answer from HDS process ».
+function Test-MessageRecent {
+    param([string]$Journal, [string]$Message, [int]$Recent_s, [datetime]$Apres)
+    if (-not $Journal -or -not (Test-Path -LiteralPath $Journal)) { return $false }
+    $ligne = Get-Content -LiteralPath $Journal -Tail 300 -ErrorAction SilentlyContinue |
+        Where-Object { $_.Contains($Message) } | Select-Object -Last 1
+    if (-not $ligne) { return $false }
+    $quand = [datetime]::MinValue
+    $texteDate = ($ligne -split ',')[0..1] -join ' '
+    if (-not [datetime]::TryParseExact($texteDate, 'yyyy/MM/dd HH:mm:ss.fff', $null, 'None', [ref]$quand)) { return $false }
+    return ($quand -gt $Apres) -and (((Get-Date) - $quand).TotalSeconds -le $Recent_s)
+}
+
 # Arrête de force tous les processus de la liste, puis attend qu'ils aient disparu.
 function Stop-Processus {
     param([string[]]$Noms)

@@ -14,8 +14,8 @@
         # Nom du processus PCVue, sans .exe (PcVue 15 : sv32.exe dans ...\PcVue 15\Bin).
         Processus = 'sv32'
 
-        # Processus tués avant de relancer (PCVue seul, ou PCVue + ses satellites).
-        ProcessusAArreter = @('sv32')
+        # Processus tués avant de relancer : PCVue et son HDS (un HDS resté seul ne se reconnecte pas).
+        ProcessusAArreter = @('sv32', 'HDS')
 
         # Secondes pendant lesquelles PCVue doit être arrêté avant de le relancer.
         TempoArret_s = 60
@@ -33,8 +33,15 @@
         # Nom du processus HDS, sans .exe (PcVue 15 : HDS.exe dans ...\PcVue 15\Bin).
         # 'A_RENSEIGNER' : l'HDS n'est pas surveillé (une ligne le rappelle dans le journal).
         Processus = 'HDS'
-        # Secondes d'HDS absent (PCVue tournant) avant de relancer PCVue.
+        # Secondes d'HDS arrêté (PCVue tournant) avant de relancer PCVue.
         TempoArret_s = 120
+
+        # L'HDS compte aussi comme arrêté quand PCVue écrit ce message dans son journal (HDS présent
+        # mais plus relié à PCVue). JournalPCVue vide = contrôle désactivé.
+        JournalPCVue = 'C:\ARC Informatique\PcVue 15\Bin\Log Files\Trace.log'
+        MessageSansReponse = 'No answer from HDS process'
+        # Le message compte s'il date de moins de X s (PCVue le répète chaque minute).
+        MessageRecent_s = 90
     }
 
     # --- Fenêtre « version supérieure / antérieure » au démarrage de PCVue --

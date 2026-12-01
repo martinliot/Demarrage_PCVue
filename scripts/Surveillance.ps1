@@ -2,7 +2,8 @@
 #
 # Toutes les Periode_s secondes :
 #   1. PCVue absent (ou figé) depuis TempoArret_s      -> relance
-#   2. PCVue présent mais HDS absent depuis TempoArret_s -> arrêt de PCVue puis relance
+#   2. PCVue présent mais HDS absent (ou « No answer from HDS process » dans le journal de PCVue)
+#      depuis TempoArret_s -> arrêt de PCVue (et de l'HDS) puis relance
 # Les actions (tester, arrêter, relancer) sont dans Actions_PCVue.ps1, le journal dans Journal.ps1.
 # Tous les paramètres viennent du fichier de réglages (.psd1), rien n'est écrit en dur ici.
 #
@@ -69,20 +70,31 @@ function Verifier-HDS {
         }
         return $false
     }
-    if ((Get-EtatProcessus $hds.Processus) -ne 'Absent') {
-        if ($e.HDSArretDepuis) { Ecrire-Journal 'HDS de nouveau présent' }
+    # HDS arrêté = processus absent, OU présent mais PCVue écrit qu'il ne lui répond plus
+    # (un HDS relancé à part tourne sans que PCVue s'y reconnecte : essai du 2026-12-01).
+    $present = (Get-EtatProcessus $hds.Processus) -ne 'Absent'
+    $sansReponse = $false
+    if ($present -and $hds.JournalPCVue) {
+        $debutPCVue = (Get-Process -Name $Script:Config.PCVue.Processus -ErrorAction SilentlyContinue |
+            Sort-Object StartTime | Select-Object -First 1).StartTime
+        if ($debutPCVue) {
+            $sansReponse = Test-MessageRecent (Resoudre-Chemin $hds.JournalPCVue) $hds.MessageSansReponse $hds.MessageRecent_s $debutPCVue
+        }
+    }
+    if ($present -and -not $sansReponse) {
+        if ($e.HDSArretDepuis) { Ecrire-Journal 'HDS de nouveau en service' }
         $e.HDSArretDepuis = $null
         $e.HDS = 'En marche'
         return $false
     }
-    $e.HDS = 'Absent'
+    $e.HDS = if ($sansReponse) { 'Ne répond pas à PCVue' } else { 'Absent' }
     if (-not $e.HDSArretDepuis) {
         $e.HDSArretDepuis = Get-Date
-        Ecrire-Journal "HDS absent alors que PCVue tourne : relance de PCVue dans $($hds.TempoArret_s) s s'il ne revient pas" 'ATTENTION'
+        Ecrire-Journal "HDS $($e.HDS.ToLower()) alors que PCVue tourne : relance de PCVue dans $($hds.TempoArret_s) s s'il ne revient pas" 'ATTENTION'
     }
     $depuis = [int]((Get-Date) - $e.HDSArretDepuis).TotalSeconds
     if ($depuis -ge $hds.TempoArret_s) { return $true }
-    $e.Compte = "HDS absent depuis $depuis s (relance à $($hds.TempoArret_s) s)"
+    $e.Compte = "HDS $($e.HDS.ToLower()) depuis $depuis s (relance à $($hds.TempoArret_s) s)"
     $e.Niveau = 'attente'
     return $false
 }
@@ -125,7 +137,7 @@ function Surveiller-Une-Fois {
     if ($e.PCVueArretDepuis) { Ecrire-Journal 'PCVue de nouveau actif' }
     $e.PCVueArretDepuis = $null
 
-    if (Verifier-HDS) { Relancer-PCVue "HDS absent depuis $($Script:Config.HDS.TempoArret_s) s alors que PCVue tourne"; return }
+    if (Verifier-HDS) { Relancer-PCVue "HDS $($e.HDS.ToLower()) depuis $($Script:Config.HDS.TempoArret_s) s alors que PCVue tourne"; return }
     if (-not $e.HDSArretDepuis) { $e.Compte = 'Tout va bien'; $e.Niveau = 'ok' }
 }
 

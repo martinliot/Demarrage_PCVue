@@ -5,7 +5,7 @@ Chien de garde PowerShell 5.1 pour un poste de supervision PCVue.
 ## À quoi ça sert
 
 - Surveille PCVue : processus absent, ou « ne répond pas » (chaque critère se règle). Après une tempo, il relance le raccourci de PCVue.
-- Surveille l'HDS, mais seulement quand PCVue tourne. PCVue présent et HDS absent pendant une tempo : PCVue est arrêté puis relancé.
+- Surveille l'HDS, mais seulement quand PCVue tourne. PCVue présent et HDS absent (ou « No answer from HDS process » récent dans le journal de PCVue) pendant une tempo : PCVue et l'HDS sont arrêtés puis PCVue est relancé.
 - Valide à la place de l'opérateur la fenêtre « version supérieure / antérieure » : il clique le bouton choisi dans la fenêtre dont le titre est réglé.
 - Trois façons de le voir : en arrière-plan avec un journal, une icône près de l'horloge, une petite fenêtre d'état.
 
@@ -27,6 +27,8 @@ Aucune donnée de site n'est dans le dépôt : tout se règle dans `Reglages.psd
 | La tempo avant relance si l'HDS est absent | `HDS.TempoArret_s` |
 | Le raccourci qui relance PCVue | `PCVue.Raccourci` |
 | Le nom du processus HDS | `HDS.Processus` (PcVue 15 : `HDS` ; si vaut `A_RENSEIGNER`, l'HDS n'est pas surveillé et le journal le dit) |
+| Détecter un HDS présent mais qui ne répond plus à PCVue | `HDS.JournalPCVue` (journal `Trace.log` de PCVue ; vide = contrôle désactivé), `HDS.MessageSansReponse`, `HDS.MessageRecent_s` |
+| Les processus tués avant une relance | `PCVue.ProcessusAArreter` (PCVue et l'HDS : un HDS resté seul ne se reconnecte pas) |
 | Le texte du bouton de la fenêtre de version | `FenetreVersion.Bouton` (et `FenetreVersion.Titre` pour le titre de la fenêtre) |
 | Le délai de grâce après relance | `PCVue.TempoDemarrage_s` |
 | La durée de conservation des journaux | `Surveillance.JoursJournalGardes` |
