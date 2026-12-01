@@ -1,20 +1,20 @@
 # Conventions
 
-Les règles de lisibilité de Martin s'appliquent : `REGLES_PROJET_LISIBLE.md`
-(principes §1, scripts §8, budgets §9, check-list §10, travail avec l'IA §11 ; section « PowerShell » en fin de fichier).
-Ce fichier appartient à Martin et n'est pas dans le dépôt public : l'essentiel est repris ci-dessous.
+Martin's readability rules apply: `REGLES_PROJET_LISIBLE.md`
+(principles §1, scripts §8, budgets §9, checklist §10, working with the AI §11; "PowerShell" section at the end of the file).
+This file belongs to Martin and is not in the public repository: the essentials are repeated below.
 
-## Principes appliqués ici
-- Outil natif d'abord : Windows (minuterie, icône, UI Automation, raccourcis `.lnk`), pas de module externe.
-- Une chose, un endroit : tous les paramètres dans `Reglages.psd1`, rien en dur dans les scripts.
-- Un script = une responsabilité, 300 lignes au plus, commenté en français, avec un en-tête qui dit son rôle.
-- Noms qui disent ce que c'est ; fonctions en français (`Relancer-PCVue`, `Get-EtatProcessus`).
-- Documentation courte : README (où et comment), PLAN (décisions datées), CHANGELOG (une ligne par version).
-- Chaque étape = un commit + une étiquette `vNNN` + une ligne de CHANGELOG, poussés sur `main`.
+## Principles applied here
+- Native tool first: Windows (timer, icon, UI Automation, `.lnk` shortcuts), no external module.
+- One thing, one place: all parameters in `Settings.psd1`, nothing hard-coded in the scripts.
+- One script = one responsibility, 300 lines at most, commented in English, with a header that states its role.
+- Names that say what the thing is; functions with English Verb-Noun names (`Restart-PCVue`, `Get-ProcessState`).
+- Short documentation: README (where and how), PLAN (dated decisions), CHANGELOG (one line per version).
+- Each step = one commit + one `vNNN` tag + one CHANGELOG line, pushed to `main`.
 
-## Particularités PowerShell 5.1
-- Les fichiers `.ps1` et `.psd1` contenant des accents sont enregistrés en **UTF-8 avec BOM** : sans BOM, Windows PowerShell 5.1 les lit en ANSI et casse les accents. Les `.cmd` sont en **ASCII** (pas d'accent, fins de ligne CRLF) ; les `.md` en UTF-8 sans BOM.
-- Les réglages sont lus par `Import-PowerShellDataFile` : données seulement (texte, nombres, `$true`, `$false`, tableaux, tables). Pas de variable ni de calcul.
-- Un paramètre de script et une variable `$Script:` de même nom sont **la même variable** : le paramètre `-Reglages` (chemin) et les réglages lus (`$Script:Config`) ont donc des noms différents.
-- Une boucle de surveillance avec icône = une minuterie WinForms (`System.Windows.Forms.Timer`) dans un seul fil : pas de tâche de fond à synchroniser.
-- Données publiques : aucune vraie valeur de site, aucun chemin personnel, aucune adresse mail dans le dépôt.
+## PowerShell 5.1 specifics
+- `.ps1` and `.psd1` files containing accents are saved as **UTF-8 with BOM**: without a BOM, Windows PowerShell 5.1 reads them as ANSI and breaks the accents (the project's own files are now in English, but paths and user text may still contain accents). `.cmd` files are **ASCII** (no accents, CRLF line endings); `.md` files are UTF-8 without BOM.
+- The settings are read by `Import-PowerShellDataFile`: data only (text, numbers, `$true`, `$false`, arrays, tables). No variable, no calculation.
+- A script parameter and a `$Script:` variable of the same name are **the same variable**: the `-Settings` parameter (path) and the settings read (`$Script:Config`) therefore have different names.
+- A monitoring loop with an icon = one WinForms timer (`System.Windows.Forms.Timer`) in a single thread: no background task to synchronize.
+- Public data: no real site value, no personal path, no email address in the repository.

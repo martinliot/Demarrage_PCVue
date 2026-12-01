@@ -1,77 +1,84 @@
-# Démarrage PCVue
+# PCVue Watchdog
 
-Chien de garde PowerShell 5.1 pour un poste de supervision PCVue.
+PowerShell 5.1 watchdog for a PCVue supervision PC (project folder: "Démarrage PCVue").
 
-## À quoi ça sert
+## What it is for
 
-- Surveille PCVue : processus absent, ou « ne répond pas » (chaque critère se règle). Après une tempo, il relance le raccourci de PCVue.
-- Surveille l'HDS, mais seulement quand PCVue tourne. PCVue présent et HDS absent (ou « No answer from HDS process » récent dans le journal de PCVue) pendant une tempo : PCVue et l'HDS sont arrêtés puis PCVue est relancé.
-- Valide à la place de l'opérateur la fenêtre « version supérieure / antérieure » : il clique le bouton choisi dans la fenêtre dont le titre est réglé.
-- Trois façons de le voir : en arrière-plan avec un journal, une icône près de l'horloge, une petite fenêtre d'état.
+- Monitors PCVue: process missing, or "not responding" (each criterion can be switched on or off). After a delay, it restarts PCVue's shortcut.
+- Monitors the HDS, but only while PCVue is running. PCVue present and HDS missing (or a recent "No answer from HDS process" in PCVue's log) for a delay: PCVue and the HDS are stopped, then PCVue is restarted.
+- Confirms, in place of the operator, the "higher / lower version" window: it clicks the chosen button in the window whose title is set in the settings.
+- Three ways to see it: in the background with a log, an icon near the clock, a small status window.
 
-Aucune donnée de site n'est dans le dépôt : tout se règle dans `Reglages.psd1` (non versionné).
+No site data is in the repository: everything is set in `Settings.psd1` (not tracked).
 
-## Installation pas à pas
+## Step-by-step installation
 
-1. Copier le dossier du projet sur le PC de supervision.
-2. Double-cliquer `Lancer_Surveillance.cmd` une première fois : il crée `Reglages.psd1` à partir de `Reglages.exemple.psd1`. Fermer ensuite la surveillance (icône > Quitter).
-3. Ouvrir `Reglages.psd1` dans le Bloc-notes et renseigner au minimum : `PCVue.Raccourci` (chemin du raccourci .lnk de PCVue) et `HDS.Processus` (voir plus bas). Enregistrer.
-4. Double-cliquer `Lancer_Surveillance.cmd`. Une icône apparaît près de l'horloge (éventuellement dans la flèche « Afficher les icônes cachées »).
-5. Démarrage automatique à l'ouverture de session : double-cliquer `Installer_Demarrage_Auto.cmd` (crée un raccourci dans le dossier Démarrage de l'utilisateur). Pour l'enlever : `Installer_Demarrage_Auto.cmd supprimer`.
+1. Copy the project folder to the supervision PC.
+2. Double-click `Start_Watchdog.cmd` once: it creates `Settings.psd1` from `Settings.example.psd1`. Then close the watchdog (icon > Quit).
+3. Open `Settings.psd1` in Notepad and fill in at least: `PCVue.Shortcut` (path of PCVue's .lnk shortcut) and `HDS.Process` (see below). Save.
+4. Double-click `Start_Watchdog.cmd`. An icon appears near the clock (possibly inside the "Show hidden icons" arrow).
+5. Autostart at session logon: double-click `Install_Autostart.cmd` (creates a shortcut in the user's Startup folder). To remove it: `Install_Autostart.cmd remove`.
 
-## Tâches courantes (fichier `Reglages.psd1`)
+## Common tasks (file `Settings.psd1`)
 
-| Je veux changer | Réglage |
+| I want to change | Setting |
 |---|---|
-| La tempo avant relance si PCVue est absent | `PCVue.TempoArret_s` |
-| La tempo avant relance si l'HDS est absent | `HDS.TempoArret_s` |
-| Le raccourci qui relance PCVue | `PCVue.Raccourci` |
-| Le nom du processus HDS | `HDS.Processus` (PcVue 15 : `HDS` ; si vaut `A_RENSEIGNER`, l'HDS n'est pas surveillé et le journal le dit) |
-| Détecter un HDS présent mais qui ne répond plus à PCVue | `HDS.JournalPCVue` (journal `Trace.log` de PCVue ; vide = contrôle désactivé), `HDS.MessageSansReponse`, `HDS.MessageRecent_s` |
-| Les processus tués avant une relance | `PCVue.ProcessusAArreter` (PCVue et l'HDS : un HDS resté seul ne se reconnecte pas) |
-| Le texte du bouton de la fenêtre de version | `FenetreVersion.Bouton` (et `FenetreVersion.Titre` pour le titre de la fenêtre) |
-| Le délai de grâce après relance | `PCVue.TempoDemarrage_s` |
-| La durée de conservation des journaux | `Surveillance.JoursJournalGardes` |
+| The delay before restart if PCVue is missing | `PCVue.StopDelay_s` |
+| The delay before restart if the HDS is missing | `HDS.StopDelay_s` |
+| The shortcut that restarts PCVue | `PCVue.Shortcut` |
+| The PCVue process name | `PCVue.Process` (PcVue 15: `sv32`) |
+| The HDS process name | `HDS.Process` (PcVue 15: `HDS`; if it is `TO_FILL_IN`, the HDS is not monitored and the log says so) |
+| Switch HDS monitoring on or off | `HDS.Enabled` |
+| Detect an HDS that is present but no longer answers PCVue | `HDS.PCVueLog` (PCVue's `Trace.log`; empty = check disabled), `HDS.NoAnswerMessage`, `HDS.MessageRecent_s` |
+| The processes killed before a restart | `PCVue.ProcessesToStop` (PCVue and the HDS: an HDS left alone does not reconnect) |
+| Whether a "not responding" PCVue counts as stopped | `PCVue.WatchNotResponding` |
+| The text of the version window button | `VersionDialog.Button` (and `VersionDialog.Title` for the window title; `VersionDialog.MaxWait_s` for how long it is watched) |
+| The grace delay after a restart | `PCVue.StartupGrace_s` |
+| The time between two checks | `Watchdog.Period_s` |
+| The log folder | `Watchdog.LogFolder` |
+| How long logs are kept | `Watchdog.LogDaysKept` |
 
-Après modification : icône > Quitter, puis relancer `Lancer_Surveillance.cmd`.
+After a change: icon > Quit, then start `Start_Watchdog.cmd` again.
 
-### Trouver un nom de processus
+### Finding a process name
 
-Ouvrir le Gestionnaire des tâches (Ctrl+Maj+Échap), onglet « Détails ». La colonne « Nom » donne le nom du processus ; on écrit ce nom sans `.exe` dans les réglages.
+Open Task Manager (Ctrl+Shift+Esc), "Details" tab. The "Name" column gives the process name; write this name without `.exe` in the settings.
 
-## Les scripts
+## The scripts
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `Lancer_Surveillance.cmd` | Lance la surveillance en arrière-plan ; crée `Reglages.psd1` s'il manque. |
-| `Installer_Demarrage_Auto.cmd` | Ajoute (ou retire, avec `supprimer`) le démarrage automatique. |
-| `Reglages.exemple.psd1` | Modèle de réglages commenté (versionné). |
-| `scripts\Surveillance.ps1` | Programme principal : minuterie, décisions, instance unique. Option `-Reglages <chemin>`. |
-| `scripts\Actions_PCVue.ps1` | Tester, arrêter et relancer PCVue ; cliquer la fenêtre de version (UI Automation). |
-| `scripts\Interface.ps1` | Icône de notification, menu, fenêtre d'état. |
-| `scripts\Journal.ps1` | Écriture du journal `Journal\AAAA-MM-JJ.log` et purge des anciens. |
-| `Tests\Reglages.test.psd1` | Réglages à tempos courtes pour les essais. |
-| `Tests\Preparer_Tests.ps1` | Crée faux processus (copies de powershell.exe) et raccourci de test. |
-| `Tests\Faux_Processus.ps1` | Fausse fenêtre PCVue ; `-FigeApres_s` simule « ne répond pas ». |
-| `Tests\Faux_Version.ps1` | Fausse question de version Oui / Non, puis faux PCVue. |
+| `Start_Watchdog.cmd` | Starts the watchdog in the background; creates `Settings.psd1` if missing. |
+| `Install_Autostart.cmd` | Adds (or removes, with `remove`) the autostart. |
+| `Settings.example.psd1` | Commented settings template (tracked). |
+| `scripts\Watchdog.ps1` | Main program: timer, decisions, single instance. Option `-Settings <path>`. |
+| `scripts\PCVue_Actions.ps1` | Test, stop and restart PCVue; click the version window (UI Automation). |
+| `scripts\Interface.ps1` | Notification icon, menu, status window. |
+| `scripts\Log.ps1` | Writing the log `Logs\YYYY-MM-DD.log` and purging old ones. |
+| `Tests\Settings.test.psd1` | Settings with short delays for the tests. |
+| `Tests\Prepare_Tests.ps1` | Creates fake processes (copies of powershell.exe) and the test shortcut. |
+| `Tests\Fake_Process.ps1` | Fake PCVue window; `-FreezeAfter_s` simulates "not responding". |
+| `Tests\Fake_Version_Dialog.ps1` | Fake Yes / No version question, then fake PCVue. |
 
-Documents : `SPECIFICATIONS.md`, `PLAN.md`, `CONVENTIONS.md`, `CHANGELOG.md`, `CLAUDE.md`.
+Documents: `SPECIFICATIONS.md`, `PLAN.md`, `CONVENTIONS.md`, `CHANGELOG.md`, `CLAUDE.md`.
 
-## Essai sur ce PC (recette pas à pas, à lancer par Martin)
+## Test on this PC (step-by-step procedure, to be run by Martin)
 
-Ces essais ouvrent des fenêtres et pilotent des boutons : à faire quand le poste est libre. Ils n'utilisent pas le vrai PCVue.
+These tests open windows and drive buttons: do them when the PC is free. They do not use the real PCVue.
 
-1. Ouvrir PowerShell dans le dossier du projet et lancer `Tests\Preparer_Tests.ps1` (crée `FauxPCVue.exe`, `FauxHDS.exe`, `FauxPCVue_test.lnk`, non versionnés).
-2. Lancer la surveillance de test : `powershell -ExecutionPolicy Bypass -File scripts\Surveillance.ps1 -Reglages Tests\Reglages.test.psd1`.
-3. Lancer le faux PCVue : double-clic sur `Tests\FauxPCVue_test.lnk`. Répondre « Oui » à la question de version, ou la laisser (étape 6).
-4. Relance après arrêt : fermer la fenêtre « Faux PCVue ». Attendre environ 8 s. Dans `Tests\Journal\`, le journal doit montrer « PCVue : Arrêté… », « Relance de PCVue », « Raccourci lancé ».
-5. HDS : lancer `Tests\FauxHDS.exe -NoProfile -Command "Start-Sleep 600"`, puis le fermer pendant que PCVue tourne : « HDS absent alors que PCVue tourne », puis relance de PCVue.
-6. Fenêtre de version : après une relance, la question « PcVue - choix de version » doit être validée seule. Journal : « Fenêtre de version validée : bouton 'Oui' cliqué ». Le fichier `%TEMP%\FauxVersion_reponse.txt` contient « Yes ».
-7. Pause : icône > Pause, fermer le faux PCVue : aucune relance tant que la pause dure. « Reprendre » relance la surveillance.
-8. Icône et fenêtre : double-clic sur l'icône ouvre la fenêtre d'état ; la fermer la masque ; icône > Quitter retire l'icône.
-9. Instance unique : relancer la commande de l'étape 2 pendant que la première tourne : le journal note « Une surveillance tourne déjà ».
-10. Nettoyage : Quitter, fermer les faux processus, supprimer `Tests\Journal`.
+1. Open PowerShell in the project folder and run `Tests\Prepare_Tests.ps1` (creates `FakePCVue.exe`, `FakeHDS.exe`, `FakePCVue_test.lnk`, not tracked).
+2. Start the test watchdog: `powershell -ExecutionPolicy Bypass -File scripts\Watchdog.ps1 -Settings Tests\Settings.test.psd1`.
+3. Start the fake PCVue: double-click `Tests\FakePCVue_test.lnk`. Answer "Yes" to the version question, or leave it (step 6).
+4. Restart after a stop: close the "Fake PCVue" window. Wait about 8 s. In `Tests\Logs\`, the log must show "PCVue: Stopped...", "Restarting PCVue", "Shortcut launched".
+5. HDS: run `Tests\FakeHDS.exe -NoProfile -Command "Start-Sleep 600"`, then close it while PCVue is running: "HDS missing while PCVue is running", then PCVue is restarted.
+6. Version window: after a restart, the "PcVue - version choice" question must be confirmed on its own. Log: "Version window confirmed: button 'Yes' clicked". The file `%TEMP%\FakeVersion_answer.txt` contains "Yes".
+7. Pause: icon > Pause, close the fake PCVue: no restart while the pause lasts. "Resume" restarts the monitoring.
+8. Icon and window: double-clicking the icon opens the status window; closing it hides it; icon > Quit removes the icon.
+9. Single instance: run the command of step 2 again while the first one runs: the log notes "A watchdog is already running".
+10. Cleanup: Quit, close the fake processes, delete `Tests\Logs`.
 
-## Tests déjà réalisés (PC de développement)
+## Tests already done (development PC)
 
-Voir CHANGELOG.md et PLAN.md. Résultats tirés du journal : relance après arrêt, relance sur HDS absent, gel (« Ne répond pas »), validation de la fenêtre de version, pause sans relance, ouverture de la fenêtre d'état, instance unique, purge du journal, message « HDS non configuré ». Le menu contextuel a été essayé hors écran (code seulement, sans fenêtre).
+See CHANGELOG.md and PLAN.md. Results taken from the log: restart after a stop, restart on missing HDS, freeze ("Not responding"), version window confirmation, pause without restart, opening of the status window, single instance, log purge, "HDS not configured" message. The context menu was tried off-screen (code only, without a window).
+
+These tests were done with the French version of the project; the translation to English (v005) was checked only invisibly (syntax, settings keys, functions on simulated values). Run the procedure above once to confirm the real behaviour.

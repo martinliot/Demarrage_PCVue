@@ -1,0 +1,186 @@
+﻿# Watchdog.ps1 - PCVue watchdog: main loop and decisions.
+#
+# Every Period_s seconds:
+#   1. PCVue missing (or frozen) for StopDelay_s      -> restart
+#   2. PCVue present but HDS missing (or "No answer from HDS process" in the PCVue log)
+#      for StopDelay_s -> stop PCVue (and the HDS), then restart
+# The actions (test, stop, restart) are in PCVue_Actions.ps1, the log in Log.ps1.
+# All parameters come from the settings file (.psd1); nothing is hard-coded here.
+#
+# Usage: Start_Watchdog.cmd (double-click), or
+#   powershell -File scripts\Watchdog.ps1 [-Settings path\to\other_settings.psd1]
+
+param([string]$Settings)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+
+$Script:Root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Log.ps1')
+. (Join-Path $PSScriptRoot 'PCVue_Actions.ps1')
+. (Join-Path $PSScriptRoot 'Interface.ps1')
+
+# A relative path in the settings is read from the project folder.
+function Resolve-ProjectPath {
+    param([string]$Path)
+    if ([System.IO.Path]::IsPathRooted($Path)) { return $Path }
+    return Join-Path $Script:Root $Path
+}
+
+# Reads the settings file and checks that the 4 sections are present.
+function Read-Settings {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { throw "Settings file not found: $Path" }
+    $read = Import-PowerShellDataFile -LiteralPath $Path
+    foreach ($section in 'PCVue', 'HDS', 'VersionDialog', 'Watchdog') {
+        if (-not $read.ContainsKey($section)) { throw "Section '$section' missing from $Path" }
+    }
+    return $read
+}
+
+# Stops the watchdog cleanly (called by "Quit").
+function Stop-Watchdog {
+    $Script:StopRequested = $true
+    $Script:Timer.Stop()
+    Close-Interface
+    [System.Windows.Forms.Application]::Exit()
+}
+
+# Shared state: read by the interface, modified by the decisions and the actions.
+#   Level: 'ok' (all is well), 'waiting' (a delay is running), 'error' (restart failed)
+$Script:State = @{
+    Pause = $false; Level = 'ok'
+    PCVue = 'Unknown'; HDS = 'Unknown'; Countdown = ''; LastRestart = 'None'
+    GraceUntil = [datetime]::MinValue
+    PCVueDownSince = $null; HDSDownSince = $null
+    HDSNotConfiguredReported = $false
+    PurgeDay = [datetime]::MinValue
+}
+
+# HDS monitoring (only if PCVue is running). Returns $true if a restart is needed.
+function Test-HDS {
+    $hds = $Script:Config.HDS
+    $s = $Script:State
+    if (-not $hds.Enabled) { $s.HDS = 'Not monitored (disabled)'; return $false }
+    if ($hds.Process -eq 'TO_FILL_IN') {
+        $s.HDS = 'HDS not configured'
+        if (-not $s.HDSNotConfiguredReported) {
+            Write-Log 'HDS not configured: fill in HDS.Process in the settings. The HDS is not monitored.' 'WARNING'
+            $s.HDSNotConfiguredReported = $true
+        }
+        return $false
+    }
+    # HDS stopped = process missing, OR present but PCVue writes that it no longer answers
+    # (an HDS restarted on its own runs without PCVue reconnecting to it: test of 2026-12-01).
+    $present = (Get-ProcessState $hds.Process) -ne 'Missing'
+    $noAnswer = $false
+    if ($present -and $hds.PCVueLog) {
+        $pcvueStart = (Get-Process -Name $Script:Config.PCVue.Process -ErrorAction SilentlyContinue |
+            Sort-Object StartTime | Select-Object -First 1).StartTime
+        if ($pcvueStart) {
+            $noAnswer = Test-RecentLogMessage (Resolve-ProjectPath $hds.PCVueLog) $hds.NoAnswerMessage $hds.MessageRecent_s $pcvueStart
+        }
+    }
+    if ($present -and -not $noAnswer) {
+        if ($s.HDSDownSince) { Write-Log 'HDS back in service' }
+        $s.HDSDownSince = $null
+        $s.HDS = 'Running'
+        return $false
+    }
+    $s.HDS = if ($noAnswer) { 'Not answering PCVue' } else { 'Missing' }
+    if (-not $s.HDSDownSince) {
+        $s.HDSDownSince = Get-Date
+        Write-Log "HDS $($s.HDS.ToLower()) while PCVue is running: restarting PCVue in $($hds.StopDelay_s) s if it does not come back" 'WARNING'
+    }
+    $since = [int]((Get-Date) - $s.HDSDownSince).TotalSeconds
+    if ($since -ge $hds.StopDelay_s) { return $true }
+    $s.Countdown = "HDS $($s.HDS.ToLower()) for $since s (restart at $($hds.StopDelay_s) s)"
+    $s.Level = 'waiting'
+    return $false
+}
+
+# One monitoring pass (called by the timer).
+function Invoke-WatchdogPass {
+    $pc = $Script:Config.PCVue
+    $s  = $Script:State
+    $now = Get-Date
+
+    # Purge old logs once a day (the watchdog may run for weeks).
+    if ($s.PurgeDay -ne $now.Date) { $s.PurgeDay = $now.Date; Remove-OldLog }
+
+    if ($s.Pause) { $s.Countdown = 'Monitoring paused'; $s.Level = 'waiting'; return }
+    if ($now -lt $s.GraceUntil) {
+        if ($s.GraceUntil -eq [datetime]::MaxValue) { return }   # restart in progress
+        $remaining = [int]($s.GraceUntil - $now).TotalSeconds
+        $s.Countdown = "Grace period after restart: $remaining s left"
+        return
+    }
+
+    $pcvueState = Get-ProcessState $pc.Process
+    $s.PCVue = switch ($pcvueState) { 'Missing' { 'Stopped' } 'NotResponding' { 'Not responding' } default { 'Running' } }
+    $stopped = ($pcvueState -eq 'Missing') -or ($pcvueState -eq 'NotResponding' -and $pc.WatchNotResponding)
+
+    if ($stopped) {
+        $s.HDSDownSince = $null
+        $s.HDS = 'Not checked (PCVue stopped)'
+        if (-not $s.PCVueDownSince) {
+            $s.PCVueDownSince = $now
+            Write-Log "PCVue: $($s.PCVue). Restarting in $($pc.StopDelay_s) s if it does not come back." 'WARNING'
+        }
+        $since = [int]($now - $s.PCVueDownSince).TotalSeconds
+        if ($since -ge $pc.StopDelay_s) { Restart-PCVue "PCVue '$($s.PCVue)' for $since s"; return }
+        $s.Countdown = "PCVue: $($s.PCVue) for $since s (restart at $($pc.StopDelay_s) s)"
+        $s.Level = 'waiting'
+        return
+    }
+
+    if ($s.PCVueDownSince) { Write-Log 'PCVue active again' }
+    $s.PCVueDownSince = $null
+
+    if (Test-HDS) { Restart-PCVue "HDS $($s.HDS.ToLower()) for $($Script:Config.HDS.StopDelay_s) s while PCVue is running"; return }
+    if (-not $s.HDSDownSince) { $s.Countdown = 'All is well'; $s.Level = 'ok' }
+}
+
+# ----------------------------------------------------------------------------
+# Startup
+# ----------------------------------------------------------------------------
+$Script:LogFolder = Join-Path $Script:Root 'Logs'   # replaced after the settings are read
+$Script:DaysKept = 30
+
+# Only one watchdog at a time on this PC.
+# The mutex name is kept in French so that old and new versions never run together.
+$Script:Lock = New-Object System.Threading.Mutex($false, 'Local\Demarrage_PCVue_Surveillance')
+if (-not $Script:Lock.WaitOne(0)) {
+    Write-Log 'A watchdog is already running: this second instance exits.' 'WARNING'
+    exit 1
+}
+
+try {
+    if (-not $Settings) { $Settings = Join-Path $Script:Root 'Settings.psd1' }
+    $Script:SettingsPath = Resolve-ProjectPath $Settings
+    $Script:Config = Read-Settings $Script:SettingsPath
+    $Script:LogFolder = Resolve-ProjectPath $Script:Config.Watchdog.LogFolder
+    $Script:DaysKept = $Script:Config.Watchdog.LogDaysKept
+    Write-Log "Watchdog started (settings: $Settings)"
+
+    $Script:Timer = New-Object System.Windows.Forms.Timer
+    $Script:Timer.Interval = [int]($Script:Config.Watchdog.Period_s * 1000)
+    $Script:Timer.Add_Tick({
+        try { Invoke-WatchdogPass; Update-Interface }
+        catch { Write-Log "Error during monitoring: $($_.Exception.Message)" 'ERROR' }
+    })
+    Initialize-Interface
+    $Script:Timer.Start()
+    Invoke-WatchdogPass
+    Update-Interface
+    [System.Windows.Forms.Application]::Run()
+}
+catch {
+    Write-Log "Stopped on error: $($_.Exception.Message)" 'ERROR'
+    exit 2
+}
+finally {
+    Close-Interface
+    Write-Log 'Watchdog stopped'
+    $Script:Lock.ReleaseMutex()
+}

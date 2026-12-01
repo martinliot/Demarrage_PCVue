@@ -1,13 +1,13 @@
-# Consignes pour l'assistant IA
+# Instructions for the AI assistant
 
-Projet : chien de garde PowerShell 5.1 pour PCVue (voir README.md). Langue de tout : français.
+Project: PowerShell 5.1 watchdog for PCVue (see README.md). Language of code, user interface, logs, settings and docs: English. The assistant still talks to Martin in French.
 
-1. Lire d'abord SPECIFICATIONS.md, PLAN.md, CONVENTIONS.md, puis les règles : `REGLES_PROJET_LISIBLE.md` (fichier de Martin, hors dépôt : §1, §8–§11 et section « PowerShell »).
-2. Proposer un plan avant de modifier ; noter les décisions datées dans PLAN.md. Ne pas inventer de fonction non demandée : une idée utile va dans PLAN.md comme proposition (ex. garde-fou anti-boucle, non validé, non codé).
-3. Aucun paramètre en dur dans `scripts\` : tout vient de `Reglages.psd1`. Un nouveau paramètre = une ligne commentée dans `Reglages.exemple.psd1` + une ligne dans le README.
-4. Un script = une responsabilité, 300 lignes au plus, commenté en français. Mettre à jour la liste des scripts du README à chaque ajout.
-5. Encodage : `.ps1` / `.psd1` en UTF-8 avec BOM ; `.cmd` en ASCII CRLF. Vérifier le BOM après chaque écriture.
-6. Dépôt public : ne jamais committer `Reglages.psd1`, `Journal\`, de vraies données de site, un chemin personnel ou une adresse mail.
-7. Tester pour de vrai avec la simulation (`Tests\`) : faux PCVue, faux HDS, fausse fenêtre de version. Ne tuer que les processus de test (`FauxPCVue`, `FauxHDS`).
-8. Chaque étape : commit en français + étiquette annotée `vNNN` + ligne CHANGELOG + `git push origin main --tags`. Jamais de force push.
-9. Ne pas lancer `Installer_Demarrage_Auto.cmd` sur le PC de développement sans demande de Martin.
+1. Read first SPECIFICATIONS.md, PLAN.md, CONVENTIONS.md, then the rules: `REGLES_PROJET_LISIBLE.md` (Martin's file, outside the repository, in French: §1, §8–§11 and the "PowerShell" section).
+2. Propose a plan before modifying; record dated decisions in PLAN.md. Do not invent a function that was not requested: a useful idea goes in PLAN.md as a proposal (e.g. anti-loop safeguard, not validated, not coded).
+3. No hard-coded parameter in `scripts\`: everything comes from `Settings.psd1`. A new parameter = one commented line in `Settings.example.psd1` + one line in the README.
+4. One script = one responsibility, 300 lines at most, commented in English. Update the README script list whenever one is added.
+5. Encoding: `.ps1` / `.psd1` in UTF-8 with BOM; `.cmd` in ASCII CRLF. Check the BOM after each write.
+6. Public repository: never commit `Settings.psd1`, `Reglages.psd1` (old name), `Logs\`, `Journal\` (old name), real site data, a personal path or an email address.
+7. Test for real with the simulation (`Tests\`): fake PCVue, fake HDS, fake version window. Only kill the test processes (`FakePCVue`, `FakeHDS`).
+8. Each step: commit message in English (the history so far is in French) + annotated `vNNN` tag + CHANGELOG line + `git push origin main --tags`. Never force push.
+9. Do not run `Install_Autostart.cmd` on the development PC without Martin's request.

@@ -1,4 +1,7 @@
-# Vraies valeurs du site et journaux : jamais versionnes (depot public)
+# Real site values and logs: never tracked (public repository)
+Settings.psd1
+Logs/
+# Old names (French version), kept on disk but never tracked
 Reglages.psd1
 Journal/
 Tests/*.lnk

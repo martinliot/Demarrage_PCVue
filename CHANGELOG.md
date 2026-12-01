@@ -1,12 +1,13 @@
-# Journal des versions
+# Version log
 
-Une ligne par version. Une version = un commit + une étiquette git `vNNN`, poussés sur `main`.
+One line per version. A version = one commit + one git tag `vNNN`, pushed to `main`.
 
-| Version | Date | Contenu |
+| Version | Date | Content |
 |---|---|---|
-| v000 | 2026-12-01 | Dépôt initialisé et lié à GitHub, README distant récupéré, `.gitignore` (Reglages.psd1, Journal/). |
-| v001 | 2026-12-01 | Documents (spécifications, plan, conventions, consignes IA), réglages (modèle versionné), surveillance de PCVue et de l'HDS, relance, journal, lanceur, démarrage automatique, jeu de tests par faux processus. |
-| v002 | 2026-12-01 | Validation automatique de la fenêtre de version (UI Automation, clic du bouton nommé) ; surveillance suspendue pendant la relance ; fausse fenêtre Oui/Non pour les tests. |
-| v003 | 2026-12-01 | Interface : icône de notification (4 états), menu, fenêtre d'état, Pause / Reprendre ; README complet avec recette d'essai. |
-| v003b | 2026-12-01 | Processus HDS connu (`HDS.exe` de PcVue 15.2) : valeur par défaut `HDS` dans le modèle de réglages ; PLAN et README mis à jour. |
-| v004 | 2026-12-01 | HDS présent mais « No answer from HDS process » dans le journal de PCVue = HDS arrêté ; l'HDS est tué avec PCVue avant la relance (un HDS relancé seul ne se reconnecte pas, essai réel). |
+| v000 | 2026-12-01 | Repository initialized and linked to GitHub, remote README retrieved, `.gitignore` (Reglages.psd1, Journal/). |
+| v001 | 2026-12-01 | Documents (specifications, plan, conventions, AI instructions), settings (tracked template), PCVue and HDS monitoring, restart, log, launcher, autostart, test set with fake processes. |
+| v002 | 2026-12-01 | Automatic confirmation of the version window (UI Automation, click on the named button); monitoring suspended during the restart; fake Yes/No window for the tests. |
+| v003 | 2026-12-01 | Interface: notification icon (4 states), menu, status window, Pause / Resume; complete README with test procedure. |
+| v003b | 2026-12-01 | HDS process known (`HDS.exe` of PcVue 15.2): default value `HDS` in the settings template; PLAN and README updated. |
+| v004 | 2026-12-01 | HDS present but "No answer from HDS process" in the PCVue log = HDS stopped; the HDS is killed with PCVue before the restart (an HDS restarted alone does not reconnect, real test). |
+| v005 | 2026-12-01 | Whole project translated to English: interface, log messages, settings keys, file and function names, docs. |

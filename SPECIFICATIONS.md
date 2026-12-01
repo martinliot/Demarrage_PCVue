@@ -1,36 +1,40 @@
-# Spécifications — Démarrage PCVue (chien de garde)
+# Specifications — PCVue Startup (watchdog)
 
-## Besoin en une phrase
-Une petite application locale qui surveille PCVue et l'HDS sur un PC de supervision et relance PCVue
-(par son raccourci) quand il est arrêté, figé, ou quand l'HDS est tombé, en validant la fenêtre de version.
+## Need in one sentence
+A small local application that monitors PCVue and the HDS on a supervision PC and restarts PCVue
+(through its shortcut) when it is stopped, frozen, or when the HDS has gone down, confirming the version window.
 
-## Exigences vérifiables
+## Verifiable requirements
 
-| N° | Exigence | Comment on le vérifie |
+| No. | Requirement | How it is checked |
 |---|---|---|
-| E1 | L'application tourne en local sur un PC Windows, en PowerShell 5.1, sans rien installer. | Lancer `Lancer_Surveillance.cmd` sur un PC neuf. |
-| E2 | PCVue est « arrêté » si son processus est absent, ou s'il « ne répond pas » (chaque critère activable). | Fermer le processus ; figer sa fenêtre ; lire le journal. |
-| E3 | PCVue arrêté pendant `PCVue.TempoArret_s` → relance. La tempo est un réglage. | Journal : « Relance de PCVue » après la tempo, pas avant. |
-| E4 | Relancer = arrêt forcé des processus listés puis lancement du raccourci `.lnk` tel quel (nom du projet, n° de station… restent dans le raccourci). | Le raccourci de test est relancé, les anciens processus ont disparu. |
-| E5 | L'HDS est surveillé seulement si PCVue tourne. PCVue présent et HDS absent pendant `HDS.TempoArret_s` → PCVue est arrêté puis relancé. | Fermer le faux HDS : le faux PCVue change de numéro de processus. |
-| E5b | L'HDS compte aussi comme arrêté s'il est présent mais que PCVue écrit « No answer from HDS process » dans `Trace.log` (message récent et postérieur au démarrage de PCVue). Avant une relance, l'HDS est tué avec PCVue. | Test sans fenêtre de `Test-MessageRecent` sur un faux journal (5 cas) et sur le vrai `Trace.log`. |
-| E6 | Tant que le nom du processus HDS n'est pas renseigné, le journal le dit clairement et rien n'est relancé pour l'HDS. | Ligne « HDS non configuré » dans le journal. |
-| E7 | Au lancement, une fenêtre « version supérieure / antérieure » peut apparaître : on clique le bouton nommé (`FenetreVersion.Titre` + `Bouton`) par UI Automation. | Fausse fenêtre Oui/Non : bouton « Oui » cliqué et journalisé. |
-| E8 | Après une relance, un délai de grâce `TempoDemarrage_s` évite de relancer pendant que PCVue démarre. | Aucune relance dans le journal pendant le délai. |
-| E9 | Trois interfaces : arrière-plan + journal, icône près de l'horloge (menu : Ouvrir l'état, Pause/Reprendre, Ouvrir le journal, Ouvrir les réglages, Quitter), petite fenêtre d'état (fermer = masquer). | Icône visible ; la fenêtre s'ouvre et se masque. |
-| E10 | Pause : aucune relance tant que la pause dure. | Pause, fermer le faux PCVue, rien ne se passe. |
-| E11 | Une seule surveillance à la fois sur le PC. | Une 2e instance se ferme et le journal le dit. |
-| E12 | Journal : un fichier `Journal\AAAA-MM-JJ.log` par jour, purgé au-delà de `JoursJournalGardes`. | Fichier du jour présent. |
-| E13 | Aucun paramètre en dur dans les scripts : tout est dans `Reglages.psd1`. | Audit (README, « Contrôles »). |
-| E14 | Démarrage automatique à l'ouverture de session : `Installer_Demarrage_Auto.cmd` (et `supprimer`). | Raccourci dans `shell:startup`. |
-| E15 | Les vraies valeurs du site ne sont jamais dans le dépôt public. | `Reglages.psd1` et `Journal\` sont dans `.gitignore`. |
+| E1 | The application runs locally on a Windows PC, in PowerShell 5.1, with nothing to install. | Run `Start_Watchdog.cmd` on a new PC. |
+| E2 | PCVue is "stopped" if its process is missing, or if it is "not responding" (each criterion can be enabled). | Close the process; freeze its window; read the log. |
+| E3 | PCVue stopped for `PCVue.StopDelay_s` → restart. The delay is a setting. | Log: "Restarting PCVue" after the delay, not before. |
+| E4 | Restarting = forced stop of the listed processes, then launch of the `.lnk` shortcut as is (project name, station number... stay in the shortcut). | The test shortcut is restarted, the old processes are gone. |
+| E5 | The HDS is monitored only if PCVue is running. PCVue present and HDS missing for `HDS.StopDelay_s` → PCVue is stopped then restarted. | Close the fake HDS: the fake PCVue changes process number. |
+| E5b | The HDS also counts as stopped if it is present but PCVue writes "No answer from HDS process" in `Trace.log` (message recent and later than the PCVue start). Before a restart, the HDS is killed together with PCVue. | Windowless test of `Test-RecentLogMessage` on a fake log (5 cases) and on the real `Trace.log`. |
+| E6 | As long as the HDS process name is not filled in, the log says so clearly and nothing is restarted for the HDS. | "HDS not configured" line in the log. |
+| E7 | At launch, a "higher / lower version" window may appear: the named button (`VersionDialog.Title` + `Button`) is clicked through UI Automation. | Fake Yes/No window: button "Yes" clicked and logged. |
+| E8 | After a restart, a grace period `StartupGrace_s` avoids restarting while PCVue starts. | No restart in the log during the delay. |
+| E9 | Three interfaces: background + log, icon near the clock (menu: Open status, Pause/Resume, Open log, Open settings, Quit), small status window (closing = hiding). | Icon visible; the window opens and hides. |
+| E10 | Pause: no restart while the pause lasts. | Pause, close the fake PCVue, nothing happens. |
+| E11 | Only one watchdog at a time on the PC. | A 2nd instance exits and the log says so. |
+| E12 | Log: one `Logs\YYYY-MM-DD.log` file per day, purged beyond `LogDaysKept`. | Today's file is present. |
+| E13 | No hard-coded parameter in the scripts: everything is in `Settings.psd1`. | Audit (README, "Checks"). |
+| E14 | Autostart at session logon: `Install_Autostart.cmd` (and `remove`). | Shortcut in `shell:startup`. |
+| E15 | The real site values are never in the public repository. | `Settings.psd1` and `Logs\` are in `.gitignore`. |
 
-## Hors périmètre
-- Garde-fou anti-boucle (nombre maximal de relances par heure) : proposition non validée, voir PLAN.md.
-- Alertes par mail ou SMS.
+## Out of scope
+- Anti-loop safeguard (maximum number of restarts per hour): proposal not validated, see PLAN.md.
+- Alerts by email or SMS.
 
-## Demande d'origine (texte reçu de Martin, conservé tel quel)
+## Original request (text received from Martin, kept as is, in French)
 
 > J'aimerais créer une petite application qui tourne en local sur un Pc, l'objectif est de regarder l'état du logiciel PCVue. S'il est arrêté, alors il faut le redémarrer (au bout d'une tempo). Redémarrer le logiciel = redémarrer un raccourci avec des indications à l'intérieur (nom du projet, numéro de la station etc...) il faut également une tempo paramétrable (au bout de combien de temps d'inactivité de l'application je redémmarre). Egalemen,t il faut vérifier si l'HDS tourne, si PCVue démarré et HDS tourne pas pendant une tempo paramétrable, alors on redémarre l'application. Et lors du redé"marrage de l'application, des fois on medemande si je veux démarrer pcvue dans la version supérieure ou antérieure (V15.1, V15.2 etc...), il faut alors valider le démarrage de l'appli
 
-Réponses de Martin aux questions : PowerShell ; interface = les trois (arrière-plan + journal, icône dans la zone de notification, petite fenêtre d'état) ; « arrêté » = processus absent OU « ne répond pas » (chacun activable) ; fenêtre de version = clic sur un bouton nommé via UI Automation (titre + texte du bouton dans les réglages).
+English translation:
+
+> I would like to create a small application that runs locally on a PC; the goal is to watch the state of the PCVue software. If it is stopped, it must be restarted (after a delay). Restarting the software = restarting a shortcut with settings inside it (project name, station number, etc.). There must also be a configurable delay (after how long the application has been inactive I restart it). Also, it must check whether the HDS is running: if PCVue is started and the HDS is not running for a configurable delay, then the application is restarted. And when the application is restarted, sometimes I am asked whether I want to start PCVue in the higher or lower version (V15.1, V15.2, etc.), and the start of the application must then be confirmed.
+
+Martin's answers to the questions: PowerShell; interface = all three (background + log, notification-area icon, small status window); "stopped" = process missing OR "not responding" (each can be enabled); version window = click on a named button through UI Automation (title + button text in the settings).

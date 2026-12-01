@@ -1,70 +1,71 @@
-# Plan — Chien de garde PCVue (« Démarrage PCVue »)
+# Plan — PCVue watchdog ("Démarrage PCVue")
 
-Copie adaptée du plan validé le 2026-12-01. Les décisions y sont datées ; les écarts constatés pendant la réalisation sont notés plus bas.
+Adapted copy of the plan validated on 2026-12-01. The decisions are dated here; the deviations noticed during the work are noted further down.
 
-## Contexte
-Sur un PC de supervision, PCVue peut s'arrêter ou se figer, et l'HDS peut tomber pendant que PCVue tourne. L'application surveille, attend une tempo paramétrable, puis relance PCVue par son raccourci (projet, n° de station… dans le raccourci) et valide la fenêtre « démarrer dans la version supérieure / antérieure » qui apparaît parfois. PCVue n'est pas installé sur le PC de développement : on teste avec de faux processus ; l'exploitation se fait sur le PC de supervision.
+## Context
+On a supervision PC, PCVue may stop or freeze, and the HDS may go down while PCVue is running. The application monitors, waits for a configurable delay, then restarts PCVue through its shortcut (project, station number... in the shortcut) and confirms the "start in the higher / lower version" window that sometimes appears. PCVue is not installed on the development PC: we test with fake processes; operation takes place on the supervision PC.
 
-## Décisions (2026-12-01, réponses de Martin)
-- Technologie : PowerShell 5.1 (natif Windows, rien à installer) + .NET natif (WinForms, UI Automation).
-- Interface : les trois — arrière-plan + journal, icône près de l'horloge, petite fenêtre d'état.
-- « Arrêté » = processus absent OU « ne répond pas » (chaque critère activable dans les réglages).
-- Fenêtre de version : clic sur un bouton nommé (titre de fenêtre + texte du bouton dans les réglages).
-- Versionnage dans le dépôt GitHub `martinliot/Demarrage_PCVue` (public, branche `main`). Les vraies valeurs du site restent dans `Reglages.psd1`, non versionné ; on versionne `Reglages.exemple.psd1`. `Journal\` exclu aussi.
-- Une étape = un commit + une étiquette `vNNN` + une ligne de CHANGELOG, poussés sur `main` (le dépôt remplace les archives zip).
+## Decisions (2026-12-01, Martin's answers)
+- Technology: PowerShell 5.1 (native Windows, nothing to install) + native .NET (WinForms, UI Automation).
+- Interface: all three — background + log, icon near the clock, small status window.
+- "Stopped" = process missing OR "not responding" (each criterion can be enabled in the settings).
+- Version window: click on a named button (window title + button text in the settings).
+- Versioning in the GitHub repository `martinliot/Demarrage_PCVue` (public, branch `main`). The real site values stay in `Settings.psd1`, not tracked; `Settings.example.psd1` is tracked. `Logs\` is excluded too.
+- One step = one commit + one `vNNN` tag + one CHANGELOG line, pushed to `main` (the repository replaces zip archives).
 
-## Fonctionnement
-Toutes les `Periode_s` secondes :
-1. PCVue absent ou figé depuis `PCVue.TempoArret_s` → relance.
-2. PCVue présent mais HDS absent depuis `HDS.TempoArret_s` → arrêt de PCVue puis relance.
-3. Relance = arrêt forcé des `ProcessusAArreter`, lancement du raccourci `.lnk` tel quel, puis pendant `FenetreVersion.AttenteMax_s` : si une fenêtre dont le titre contient `Titre` apparaît, clic sur le bouton `Bouton` (UI Automation, InvokePattern). Ensuite délai de grâce `TempoDemarrage_s` sans surveillance.
-4. Chaque événement → ligne datée dans `Journal\AAAA-MM-JJ.log` + icône / fenêtre mises à jour.
+## How it works
+Every `Period_s` seconds:
+1. PCVue missing or frozen for `PCVue.StopDelay_s` → restart.
+2. PCVue present but HDS missing for `HDS.StopDelay_s` → stop PCVue, then restart.
+3. Restart = forced stop of `ProcessesToStop`, launch of the `.lnk` shortcut as is, then for `VersionDialog.MaxWait_s`: if a window whose title contains `Title` appears, click on the button `Button` (UI Automation, InvokePattern). Then a grace period `StartupGrace_s` without monitoring.
+4. Each event → dated line in `Logs\YYYY-MM-DD.log` + icon / window updated.
 
-Démarrage automatique : raccourci dans le dossier Démarrage de la session Windows (`shell:startup`) : natif, visible, sans droits administrateur, et dans la session de l'opérateur (obligatoire pour lancer une application graphique).
+Autostart: shortcut in the Startup folder of the Windows session (`shell:startup`): native, visible, no administrator rights, and in the operator's session (required to launch a graphical application).
 
-## Arborescence
+## Folder layout
 ```
 Démarrage PCVue\
   README.md  SPECIFICATIONS.md  PLAN.md  CONVENTIONS.md  CHANGELOG.md  CLAUDE.md
-  .gitignore                    Reglages.psd1, Journal/, Tests/*.lnk, Tests/*.exe
-  Reglages.exemple.psd1         modèle versionné, commenté
-  Reglages.psd1                 vraies valeurs du site, non versionné
-  Lancer_Surveillance.cmd       double-clic
-  Installer_Demarrage_Auto.cmd  crée / supprime le raccourci dans shell:startup
-  scripts\  Surveillance.ps1  Actions_PCVue.ps1  Interface.ps1  Journal.ps1
-  Journal\                      un fichier par jour
-  Tests\                        simulation (faux PCVue, faux HDS, fausse fenêtre de version)
+  .gitignore                    Settings.psd1, Logs/, Tests/*.lnk, Tests/*.exe (+ old names Reglages.psd1, Journal/)
+  Settings.example.psd1         tracked, commented template
+  Settings.psd1                 real site values, not tracked
+  Start_Watchdog.cmd            double-click
+  Install_Autostart.cmd         creates / removes the shortcut in shell:startup
+  scripts\  Watchdog.ps1  PCVue_Actions.ps1  Interface.ps1  Log.ps1
+  Logs\                         one file per day
+  Tests\                        simulation (fake PCVue, fake HDS, fake version window)
 ```
 
-## Étapes
-- v000 : `git init`, liaison à `origin`, récupération du README distant, `.gitignore`.
-- v001 : documents, réglages, surveillance PCVue + HDS + relance + journal, lanceur, installation au démarrage.
-- v002 : validation automatique de la fenêtre de version.
-- v003 : icône de notification, fenêtre d'état, Pause.
-- Fin : README complet, audit (longueur des scripts, aucun paramètre en dur), section « PowerShell » dans les règles de lisibilité.
+## Steps
+- v000: `git init`, link to `origin`, retrieval of the remote README, `.gitignore`.
+- v001: documents, settings, PCVue + HDS monitoring + restart + log, launcher, autostart installation.
+- v002: automatic confirmation of the version window.
+- v003: notification icon, status window, Pause.
+- End: complete README, audit (script length, no hard-coded parameter), "PowerShell" section in the readability rules.
 
-## Écarts au plan validé (constatés pendant la réalisation)
-| Écart | Raison |
+## Deviations from the validated plan (noticed during the work)
+| Deviation | Reason |
 |---|---|
-| Faux processus = copies de `powershell.exe` (FauxPCVue.exe, FauxHDS.exe) au lieu de Notepad / Paint | Sous Windows 11, Notepad rouvre les onglets de l'utilisateur (dont des fichiers personnels) et Paint est une application du Store qui se referme seule : inutilisables comme processus de test. |
-| Un script de plus : `scripts\Journal.ps1` | Une responsabilité par script : le journal n'est ni la boucle ni les actions. |
-| Réglages relatifs | Un chemin relatif dans les réglages (ex. `Tests\...`) est lu à partir du dossier du projet. |
+| Fake processes = copies of `powershell.exe` (FakePCVue.exe, FakeHDS.exe, formerly FauxPCVue.exe, FauxHDS.exe) instead of Notepad / Paint | On Windows 11, Notepad reopens the user's tabs (including personal files) and Paint is a Store application that closes by itself: unusable as test processes. |
+| One more script: `scripts\Log.ps1` (formerly `Journal.ps1`) | One responsibility per script: the log is neither the loop nor the actions. |
+| Relative settings | A relative path in the settings (e.g. `Tests\...`) is read from the project folder. |
 
-## Décisions datées
-- 2026-12-01 — Essai réel (PcVue 15.2, projet WAGABOXU5) : HDS tué → PCVue relancé après 120 s, OK.
-  HDS relancé seul : il tourne (serveur DCOM `HDS.exe -Embedding`) mais PCVue ne s'y reconnecte pas
-  (`Trace.log` : « No answer from HDS process » chaque minute). Donc : on relance toujours PCVue, on tue aussi
-  l'HDS avant (`ProcessusAArreter = @('sv32','HDS')`), et un HDS présent compte comme arrêté si ce message est
-  récent (`MessageRecent_s`) et postérieur au démarrage de PCVue (v004).
+## Dated decisions
+- 2026-12-01 — Real test (PcVue 15.2, project WAGABOXU5): HDS killed → PCVue restarted after 120 s, OK.
+  HDS restarted alone: it runs (DCOM server `HDS.exe -Embedding`) but PCVue does not reconnect to it
+  (`Trace.log`: "No answer from HDS process" every minute). Therefore: PCVue is always restarted, the HDS is also killed
+  beforehand (`ProcessesToStop = @('sv32','HDS')`), and a present HDS counts as stopped if this message is
+  recent (`MessageRecent_s`) and later than the PCVue start (v004).
+- 2026-12-01 — Project translated to English (UI, logs, settings keys, file names) at Martin's request; old Reglages.psd1 and Journal\ kept untracked on disk.
 
-## À fournir par Martin depuis le PC de supervision (non bloquant, valeurs dans les réglages)
-1. ~~Noms des processus~~ — 2026-12-01 : lus dans PcVue 15.2 (`...\PcVue 15\Bin`) : PCVue = `sv32`, HDS = `HDS`
-   (processus, pas de service Windows). Les raccourcis lancent `sv32.exe -s -b <dossier PcVue> -station_number N -p <projet>`.
-2. ~~Chemin du raccourci~~ — 2026-12-01 : renseigné dans `Reglages.psd1` (non versionné) pour le premier essai.
-3. Capture de la fenêtre « version supérieure / antérieure » (titre + texte exact du bouton à cliquer).
+## To be provided by Martin from the supervision PC (not blocking, values go in the settings)
+1. ~~Process names~~ — 2026-12-01: read in PcVue 15.2 (`...\PcVue 15\Bin`): PCVue = `sv32`, HDS = `HDS`
+   (processes, no Windows service). The shortcuts launch `sv32.exe -s -b <PcVue folder> -station_number N -p <project>`.
+2. ~~Shortcut path~~ — 2026-12-01: filled in `Settings.psd1` (not tracked) for the first test.
+3. Screenshot of the "higher / lower version" window (title + exact text of the button to click).
 
-## Proposition (à valider, non demandée, NON implémentée)
-- Garde-fou anti-boucle : au-delà de `RelancesMaxParHeure` (ex. 3), on n'essaie plus et l'icône passe en erreur.
+## Proposal (to be validated, not requested, NOT implemented)
+- Anti-loop safeguard: beyond `MaxRestartsPerHour` (e.g. 3), no more attempts and the icon turns to error.
 
-## Vérification (sur ce PC, sans PCVue)
-Voir la section « Tests réalisés » du README.
+## Verification (on this PC, without PCVue)
+See the "Tests already done" section of the README.

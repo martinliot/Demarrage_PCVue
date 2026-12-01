@@ -1,157 +1,157 @@
-﻿# Interface.ps1 - Icône près de l'horloge (zone de notification) et petite fenêtre d'état.
-# Fichier chargé par Surveillance.ps1 (point-source). Il lit l'état partagé $Script:Etat et
-# renvoie les actions de l'utilisateur vers Surveillance.ps1 (Arreter-Surveillance) :
-#   icône : information = tout va bien, avertissement = une tempo court, erreur = échec de relance,
-#           point d'interrogation = surveillance en pause
-#   menu  : Ouvrir l'état, Pause / Reprendre, Ouvrir le journal, Ouvrir les réglages, Quitter
-#   fenêtre : états PCVue et HDS, compte à rebours, dernière relance, 20 dernières lignes du
-#             journal, bouton Pause. Fermer la fenêtre la masque (la surveillance continue).
+﻿# Interface.ps1 - Icon near the clock (notification area) and small status window.
+# File loaded by Watchdog.ps1 (dot-sourced). It reads the shared state $Script:State and
+# sends the user's actions back to Watchdog.ps1 (Stop-Watchdog):
+#   icon:   information = all is well, warning = a delay is running, error = restart failed,
+#           question mark = monitoring paused
+#   menu:   Open status, Pause / Resume, Open log, Open settings, Quit
+#   window: PCVue and HDS states, countdown, last restart, last 20 log lines, Pause button.
+#           Closing the window hides it (monitoring continues).
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
-# Ajoute une étiquette de texte à la fenêtre d'état.
-function New-Etiquette {
-    param([string]$Nom, [int]$Y)
-    $etiquette = New-Object System.Windows.Forms.Label
-    $etiquette.Name = $Nom
-    $etiquette.Location = New-Object System.Drawing.Point(12, $Y)
-    $etiquette.Size = New-Object System.Drawing.Size(480, 20)
-    $etiquette.Anchor = 'Top, Left, Right'
-    $Script:Fenetre.Controls.Add($etiquette)
-    return $etiquette
+# Adds a text label to the status window.
+function New-StatusLabel {
+    param([string]$Name, [int]$Y)
+    $label = New-Object System.Windows.Forms.Label
+    $label.Name = $Name
+    $label.Location = New-Object System.Drawing.Point(12, $Y)
+    $label.Size = New-Object System.Drawing.Size(480, 20)
+    $label.Anchor = 'Top, Left, Right'
+    $Script:Window.Controls.Add($label)
+    return $label
 }
 
-# Crée la fenêtre d'état (cachée au départ).
-function New-FenetreEtat {
+# Creates the status window (hidden at first).
+function New-StatusWindow {
     $f = New-Object System.Windows.Forms.Form
-    $f.Text = 'Surveillance PCVue'
+    $f.Text = 'PCVue Watchdog'
     $f.Size = New-Object System.Drawing.Size(520, 460)
     $f.StartPosition = 'CenterScreen'
-    $Script:Fenetre = $f
+    $Script:Window = $f
 
-    $Script:EtiquettePCVue    = New-Etiquette 'EtatPCVue' 12
-    $Script:EtiquetteHDS      = New-Etiquette 'EtatHDS' 36
-    $Script:EtiquetteCompte   = New-Etiquette 'CompteARebours' 60
-    $Script:EtiquetteRelance  = New-Etiquette 'DerniereRelance' 84
+    $Script:PCVueLabel       = New-StatusLabel 'PCVueState' 12
+    $Script:HDSLabel         = New-StatusLabel 'HDSState' 36
+    $Script:CountdownLabel   = New-StatusLabel 'Countdown' 60
+    $Script:LastRestartLabel = New-StatusLabel 'LastRestart' 84
 
-    $Script:ZoneJournal = New-Object System.Windows.Forms.TextBox
-    $Script:ZoneJournal.Name = 'DernieresLignes'
-    $Script:ZoneJournal.Multiline = $true
-    $Script:ZoneJournal.ReadOnly = $true
-    $Script:ZoneJournal.ScrollBars = 'Both'
-    $Script:ZoneJournal.WordWrap = $false
-    $Script:ZoneJournal.Font = New-Object System.Drawing.Font('Consolas', 8)
-    $Script:ZoneJournal.Location = New-Object System.Drawing.Point(12, 112)
-    $Script:ZoneJournal.Size = New-Object System.Drawing.Size(480, 270)
-    $Script:ZoneJournal.Anchor = 'Top, Bottom, Left, Right'
-    $f.Controls.Add($Script:ZoneJournal)
+    $Script:LogBox = New-Object System.Windows.Forms.TextBox
+    $Script:LogBox.Name = 'LastLines'
+    $Script:LogBox.Multiline = $true
+    $Script:LogBox.ReadOnly = $true
+    $Script:LogBox.ScrollBars = 'Both'
+    $Script:LogBox.WordWrap = $false
+    $Script:LogBox.Font = New-Object System.Drawing.Font('Consolas', 8)
+    $Script:LogBox.Location = New-Object System.Drawing.Point(12, 112)
+    $Script:LogBox.Size = New-Object System.Drawing.Size(480, 270)
+    $Script:LogBox.Anchor = 'Top, Bottom, Left, Right'
+    $f.Controls.Add($Script:LogBox)
 
-    $Script:BoutonPause = New-Object System.Windows.Forms.Button
-    $Script:BoutonPause.Name = 'BoutonPause'
-    $Script:BoutonPause.Size = New-Object System.Drawing.Size(150, 28)
-    $Script:BoutonPause.Location = New-Object System.Drawing.Point(12, 390)
-    $Script:BoutonPause.Anchor = 'Bottom, Left'
-    $Script:BoutonPause.Add_Click({ Basculer-Pause })
-    $f.Controls.Add($Script:BoutonPause)
+    $Script:PauseButton = New-Object System.Windows.Forms.Button
+    $Script:PauseButton.Name = 'PauseButton'
+    $Script:PauseButton.Size = New-Object System.Drawing.Size(150, 28)
+    $Script:PauseButton.Location = New-Object System.Drawing.Point(12, 390)
+    $Script:PauseButton.Anchor = 'Bottom, Left'
+    $Script:PauseButton.Add_Click({ Switch-Pause })
+    $f.Controls.Add($Script:PauseButton)
 
-    # Fermer = masquer : la surveillance continue en arrière-plan.
+    # Closing = hiding: monitoring continues in the background.
     $f.Add_FormClosing({
-        param($expediteur, $evenement)
-        if ($evenement.CloseReason -eq [System.Windows.Forms.CloseReason]::UserClosing) {
-            $evenement.Cancel = $true
-            $expediteur.Hide()
+        param($sender, $closingEvent)
+        if ($closingEvent.CloseReason -eq [System.Windows.Forms.CloseReason]::UserClosing) {
+            $closingEvent.Cancel = $true
+            $sender.Hide()
         }
     })
 }
 
-# Affiche la fenêtre d'état au premier plan.
-function Ouvrir-Etat {
-    Actualiser-Interface
-    $Script:Fenetre.Show()
-    $Script:Fenetre.WindowState = 'Normal'
-    $Script:Fenetre.Activate()
+# Shows the status window in the foreground.
+function Show-StatusWindow {
+    Update-Interface
+    $Script:Window.Show()
+    $Script:Window.WindowState = 'Normal'
+    $Script:Window.Activate()
 }
 
-# Met en pause ou reprend la surveillance.
-function Basculer-Pause {
-    $e = $Script:Etat
-    $e.Pause = -not $e.Pause
-    if ($e.Pause) {
-        Ecrire-Journal 'Surveillance mise en pause : aucune relance tant que la pause dure' 'ATTENTION'
+# Pauses or resumes monitoring.
+function Switch-Pause {
+    $s = $Script:State
+    $s.Pause = -not $s.Pause
+    if ($s.Pause) {
+        Write-Log 'Monitoring paused: no restart while the pause lasts' 'WARNING'
     } else {
-        # Les compteurs repartent de zéro : on ne relance pas sur une absence datée d'avant la pause.
-        $e.PCVueArretDepuis = $null
-        $e.HDSArretDepuis = $null
-        Ecrire-Journal 'Surveillance reprise'
+        # Counters start again from zero: we do not restart on an absence dated from before the pause.
+        $s.PCVueDownSince = $null
+        $s.HDSDownSince = $null
+        Write-Log 'Monitoring resumed'
     }
-    Actualiser-Interface
+    Update-Interface
 }
 
-# Ouvre un fichier dans le Bloc-notes.
-function Ouvrir-Fichier {
-    param([string]$Chemin)
-    if (Test-Path -LiteralPath $Chemin) { Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$Chemin`"" }
+# Opens a file in Notepad.
+function Open-InNotepad {
+    param([string]$Path)
+    if (Test-Path -LiteralPath $Path) { Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$Path`"" }
 }
 
-# Crée l'icône de notification et son menu, et la fenêtre d'état.
-function Initialiser-Interface {
-    New-FenetreEtat
+# Creates the notification icon and its menu, and the status window.
+function Initialize-Interface {
+    New-StatusWindow
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
-    [void]$menu.Items.Add("Ouvrir l'état", $null, { Ouvrir-Etat })
-    $Script:MenuPause = $menu.Items.Add('Pause', $null, { Basculer-Pause })
-    [void]$menu.Items.Add('Ouvrir le journal', $null, { Ouvrir-Fichier (Get-CheminJournal) })
-    [void]$menu.Items.Add('Ouvrir les réglages', $null, { Ouvrir-Fichier $Script:CheminReglages })
+    [void]$menu.Items.Add('Open status', $null, { Show-StatusWindow })
+    $Script:PauseMenuItem = $menu.Items.Add('Pause', $null, { Switch-Pause })
+    [void]$menu.Items.Add('Open log', $null, { Open-InNotepad (Get-LogPath) })
+    [void]$menu.Items.Add('Open settings', $null, { Open-InNotepad $Script:SettingsPath })
     [void]$menu.Items.Add('-')
-    [void]$menu.Items.Add('Quitter', $null, { Arreter-Surveillance })
+    [void]$menu.Items.Add('Quit', $null, { Stop-Watchdog })
 
-    $Script:Icone = New-Object System.Windows.Forms.NotifyIcon
-    $Script:Icone.ContextMenuStrip = $menu
-    $Script:Icone.Icon = [System.Drawing.SystemIcons]::Information
-    $Script:Icone.Text = 'Surveillance PCVue'
-    $Script:Icone.Add_DoubleClick({ Ouvrir-Etat })
-    $Script:Icone.Visible = $true
-    $Script:NiveauAffiche = ''
-    Actualiser-Interface
+    $Script:TrayIcon = New-Object System.Windows.Forms.NotifyIcon
+    $Script:TrayIcon.ContextMenuStrip = $menu
+    $Script:TrayIcon.Icon = [System.Drawing.SystemIcons]::Information
+    $Script:TrayIcon.Text = 'PCVue Watchdog'
+    $Script:TrayIcon.Add_DoubleClick({ Show-StatusWindow })
+    $Script:TrayIcon.Visible = $true
+    $Script:ShownLevel = ''
+    Update-Interface
 }
 
-# Met à jour l'icône, son texte et la fenêtre d'état d'après $Script:Etat.
-function Actualiser-Interface {
-    if (-not $Script:Icone) { return }
-    $e = $Script:Etat
-    $niveau = if ($e.Pause) { 'pause' } else { $e.Niveau }
-    if ($niveau -ne $Script:NiveauAffiche) {
-        $Script:Icone.Icon = switch ($niveau) {
+# Updates the icon, its text and the status window from $Script:State.
+function Update-Interface {
+    if (-not $Script:TrayIcon) { return }
+    $s = $Script:State
+    $level = if ($s.Pause) { 'pause' } else { $s.Level }
+    if ($level -ne $Script:ShownLevel) {
+        $Script:TrayIcon.Icon = switch ($level) {
             'ok'      { [System.Drawing.SystemIcons]::Information }
-            'attente' { [System.Drawing.SystemIcons]::Warning }
-            'erreur'  { [System.Drawing.SystemIcons]::Error }
+            'waiting' { [System.Drawing.SystemIcons]::Warning }
+            'error'   { [System.Drawing.SystemIcons]::Error }
             default   { [System.Drawing.SystemIcons]::Question }
         }
-        $Script:NiveauAffiche = $niveau
+        $Script:ShownLevel = $level
     }
-    # Le texte d'une icône est limité à 63 caractères.
-    $texte = 'PCVue : ' + $e.PCVue + ' - ' + $e.Compte
-    $Script:Icone.Text = $texte.Substring(0, [Math]::Min(63, $texte.Length))
-    $Script:MenuPause.Text = if ($e.Pause) { 'Reprendre' } else { 'Pause' }
+    # An icon's text is limited to 63 characters.
+    $text = 'PCVue: ' + $s.PCVue + ' - ' + $s.Countdown
+    $Script:TrayIcon.Text = $text.Substring(0, [Math]::Min(63, $text.Length))
+    $Script:PauseMenuItem.Text = if ($s.Pause) { 'Resume' } else { 'Pause' }
 
-    if (-not $Script:Fenetre.Visible) { return }
-    $Script:EtiquettePCVue.Text   = 'PCVue : ' + $e.PCVue
-    $Script:EtiquetteHDS.Text     = 'HDS : ' + $e.HDS
-    $Script:EtiquetteCompte.Text  = 'Compte à rebours : ' + $e.Compte
-    $Script:EtiquetteRelance.Text = 'Dernière relance : ' + $e.DerniereRelance
-    $Script:BoutonPause.Text      = if ($e.Pause) { 'Reprendre' } else { 'Mettre en pause' }
+    if (-not $Script:Window.Visible) { return }
+    $Script:PCVueLabel.Text       = 'PCVue: ' + $s.PCVue
+    $Script:HDSLabel.Text         = 'HDS: ' + $s.HDS
+    $Script:CountdownLabel.Text   = 'Countdown: ' + $s.Countdown
+    $Script:LastRestartLabel.Text = 'Last restart: ' + $s.LastRestart
+    $Script:PauseButton.Text      = if ($s.Pause) { 'Resume' } else { 'Pause monitoring' }
     try {
-        $lignes = Get-Content -LiteralPath (Get-CheminJournal) -Tail 20 -Encoding UTF8 -ErrorAction Stop
-        $Script:ZoneJournal.Text = ($lignes -join "`r`n")
-        $Script:ZoneJournal.SelectionStart = $Script:ZoneJournal.TextLength
-        $Script:ZoneJournal.ScrollToCaret()
+        $lines = Get-Content -LiteralPath (Get-LogPath) -Tail 20 -Encoding UTF8 -ErrorAction Stop
+        $Script:LogBox.Text = ($lines -join "`r`n")
+        $Script:LogBox.SelectionStart = $Script:LogBox.TextLength
+        $Script:LogBox.ScrollToCaret()
     } catch { }
 }
 
-# Retire l'icône (sinon elle reste affichée jusqu'au survol de la souris).
-function Fermer-Interface {
-    if (-not $Script:Icone) { return }
-    $Script:Icone.Visible = $false
-    $Script:Icone.Dispose()
-    $Script:Fenetre.Dispose()
-    $Script:Icone = $null
+# Removes the icon (otherwise it stays displayed until the mouse hovers over it).
+function Close-Interface {
+    if (-not $Script:TrayIcon) { return }
+    $Script:TrayIcon.Visible = $false
+    $Script:TrayIcon.Dispose()
+    $Script:Window.Dispose()
+    $Script:TrayIcon = $null
 }
