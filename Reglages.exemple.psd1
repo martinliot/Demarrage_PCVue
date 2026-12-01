@@ -11,7 +11,7 @@
         # Raccourci qui lance PCVue (le nom du projet, le n° de station... sont DANS ce raccourci).
         Raccourci = 'C:\A_RENSEIGNER\PCVue.lnk'
 
-        # Nom du processus PCVue, sans .exe (Gestionnaire des tâches > Détails). À vérifier.
+        # Nom du processus PCVue, sans .exe (PcVue 15 : sv32.exe dans ...\PcVue 15\Bin).
         Processus = 'sv32'
 
         # Processus tués avant de relancer (PCVue seul, ou PCVue + ses satellites).
@@ -30,9 +30,9 @@
     # --- HDS (surveillé seulement quand PCVue tourne) -----------------------
     HDS = @{
         Surveiller = $true
-        # Nom du processus HDS, sans .exe. Tant que c'est 'A_RENSEIGNER', l'HDS n'est pas surveillé
-        # (une ligne le rappelle dans le journal).
-        Processus = 'A_RENSEIGNER'
+        # Nom du processus HDS, sans .exe (PcVue 15 : HDS.exe dans ...\PcVue 15\Bin).
+        # 'A_RENSEIGNER' : l'HDS n'est pas surveillé (une ligne le rappelle dans le journal).
+        Processus = 'HDS'
         # Secondes d'HDS absent (PCVue tournant) avant de relancer PCVue.
         TempoArret_s = 120
     }

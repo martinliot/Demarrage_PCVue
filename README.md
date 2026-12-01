@@ -26,7 +26,7 @@ Aucune donnée de site n'est dans le dépôt : tout se règle dans `Reglages.psd
 | La tempo avant relance si PCVue est absent | `PCVue.TempoArret_s` |
 | La tempo avant relance si l'HDS est absent | `HDS.TempoArret_s` |
 | Le raccourci qui relance PCVue | `PCVue.Raccourci` |
-| Le nom du processus HDS | `HDS.Processus` (tant que vaut `A_RENSEIGNER`, l'HDS n'est pas surveillé et le journal le dit) |
+| Le nom du processus HDS | `HDS.Processus` (PcVue 15 : `HDS` ; si vaut `A_RENSEIGNER`, l'HDS n'est pas surveillé et le journal le dit) |
 | Le texte du bouton de la fenêtre de version | `FenetreVersion.Bouton` (et `FenetreVersion.Titre` pour le titre de la fenêtre) |
 | Le délai de grâce après relance | `PCVue.TempoDemarrage_s` |
 | La durée de conservation des journaux | `Surveillance.JoursJournalGardes` |

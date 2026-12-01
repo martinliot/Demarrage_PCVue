@@ -51,8 +51,9 @@ Démarrage PCVue\
 | Réglages relatifs | Un chemin relatif dans les réglages (ex. `Tests\...`) est lu à partir du dossier du projet. |
 
 ## À fournir par Martin depuis le PC de supervision (non bloquant, valeurs dans les réglages)
-1. Noms exacts des processus PCVue et HDS (Gestionnaire des tâches → Détails) ; l'HDS est-il un processus ou un service Windows ?
-2. Chemin du raccourci de lancement.
+1. ~~Noms des processus~~ — 2026-12-01 : lus dans PcVue 15.2 (`...\PcVue 15\Bin`) : PCVue = `sv32`, HDS = `HDS`
+   (processus, pas de service Windows). Les raccourcis lancent `sv32.exe -s -b <dossier PcVue> -station_number N -p <projet>`.
+2. ~~Chemin du raccourci~~ — 2026-12-01 : renseigné dans `Reglages.psd1` (non versionné) pour le premier essai.
 3. Capture de la fenêtre « version supérieure / antérieure » (titre + texte exact du bouton à cliquer).
 
 ## Proposition (à valider, non demandée, NON implémentée)
