@@ -38,6 +38,7 @@ function Lire-Reglages {
 
 # Arrête proprement la surveillance (appelé par « Quitter »).
 function Arreter-Surveillance {
+    $Script:ArretDemande = $true
     $Script:Timer.Stop()
     [System.Windows.Forms.Application]::Exit()
 }
@@ -95,6 +96,7 @@ function Surveiller-Une-Fois {
 
     if ($e.Pause) { $e.Compte = 'Surveillance en pause'; $e.Niveau = 'attente'; return }
     if ($maintenant -lt $e.GraceJusqua) {
+        if ($e.GraceJusqua -eq [datetime]::MaxValue) { return }   # relance en cours
         $reste = [int]($e.GraceJusqua - $maintenant).TotalSeconds
         $e.Compte = "Délai de grâce après relance : encore $reste s"
         return

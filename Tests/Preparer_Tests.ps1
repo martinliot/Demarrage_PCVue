@@ -1,7 +1,8 @@
 ﻿# Preparer_Tests.ps1 - Prépare la simulation (sans PCVue) dans le dossier Tests.
 # Crée (non versionnés : ils contiennent des chemins du PC) :
 #   FauxPCVue.exe, FauxHDS.exe  copies renommées de powershell.exe, pour avoir un nom de processus à eux
-#   FauxPCVue_test.lnk          raccourci qui lance le faux PCVue (une petite fenêtre réduite)
+#   FauxPCVue_test.lnk          raccourci qui lance le faux PCVue : question de version Oui / Non,
+#                               puis une petite fenêtre qui reste en vie (Faux_Version.ps1)
 # Pourquoi pas Notepad / Paint : sous Windows 11 ce sont des applications du Store qui rouvrent les
 # onglets de l'utilisateur et ne se laissent pas piloter comme un simple processus.
 
@@ -24,6 +25,6 @@ function Nouveau-Raccourci {
     Write-Host "Créé : $Nom"
 }
 
-$faux = Join-Path $dossier 'Faux_Processus.ps1'
+$faux = Join-Path $dossier 'Faux_Version.ps1'
 Nouveau-Raccourci 'FauxPCVue_test.lnk' (Join-Path $dossier 'FauxPCVue.exe') `
     "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$faux`" -Titre `"Faux PCVue`""

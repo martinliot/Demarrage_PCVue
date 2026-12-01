@@ -6,3 +6,4 @@ Une ligne par version. Une version = un commit + une étiquette git `vNNN`, pous
 |---|---|---|
 | v000 | 2026-12-01 | Dépôt initialisé et lié à GitHub, README distant récupéré, `.gitignore` (Reglages.psd1, Journal/). |
 | v001 | 2026-12-01 | Documents (spécifications, plan, conventions, consignes IA), réglages (modèle versionné), surveillance de PCVue et de l'HDS, relance, journal, lanceur, démarrage automatique, jeu de tests par faux processus. |
+| v002 | 2026-12-01 | Validation automatique de la fenêtre de version (UI Automation, clic du bouton nommé) ; surveillance suspendue pendant la relance ; fausse fenêtre Oui/Non pour les tests. |

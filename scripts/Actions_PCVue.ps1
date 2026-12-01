@@ -4,6 +4,8 @@
 #   $Script:Etat       l'état partagé (voir Surveillance.ps1)
 #   Ecrire-Journal, Resoudre-Chemin   (Journal.ps1, Surveillance.ps1)
 
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+
 # Renvoie 'Absent', 'NeRepondPas' ou 'Ok' pour un nom de processus (sans .exe).
 function Get-EtatProcessus {
     param([string]$Nom)
@@ -30,7 +32,52 @@ function Stop-Processus {
     }
 }
 
-# Relance complète : arrêt des processus, lancement du raccourci, délai de grâce.
+# Cherche, parmi les fenêtres ouvertes, une fenêtre dont le titre contient $Titre et qui porte
+# un bouton nommé $Bouton (UI Automation). Renvoie le bouton, ou $null.
+function Find-BoutonFenetre {
+    param([string]$Titre, [string]$Bouton)
+    $racine = [System.Windows.Automation.AutomationElement]::RootElement
+    $condition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $Bouton)),
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
+    $fenetres = $racine.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+    foreach ($fenetre in $fenetres) {
+        $nom = $fenetre.Current.Name
+        if ($nom -and $nom.IndexOf($Titre, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            $trouve = $fenetre.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($trouve) { return $trouve }
+        }
+    }
+    return $null
+}
+
+# Après le lancement : guette pendant FenetreVersion.AttenteMax_s la fenêtre « version supérieure /
+# antérieure » et clique son bouton. Pendant l'attente l'interface reste vivante (DoEvents).
+# Renvoie $true si le bouton a été cliqué.
+function Valider-FenetreVersion {
+    $fv = $Script:Config.FenetreVersion
+    Ecrire-Journal "Attente de la fenêtre '$($fv.Titre)' (bouton '$($fv.Bouton)') pendant $($fv.AttenteMax_s) s au plus"
+    $limite = (Get-Date).AddSeconds($fv.AttenteMax_s)
+    while ((Get-Date) -lt $limite -and -not $Script:ArretDemande) {
+        $bouton = Find-BoutonFenetre $fv.Titre $fv.Bouton
+        if ($bouton) {
+            try {
+                $bouton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Ecrire-Journal "Fenêtre de version validée : bouton '$($fv.Bouton)' cliqué"
+                return $true
+            } catch {
+                Ecrire-Journal "Clic impossible sur '$($fv.Bouton)' : $($_.Exception.Message)" 'ERREUR'
+            }
+        }
+        [System.Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 500
+    }
+    Ecrire-Journal "Aucune fenêtre de version à valider (normal si PCVue n'a pas posé la question)"
+    return $false
+}
+
+# Relance complète : arrêt des processus, lancement du raccourci, validation de la fenêtre de
+# version, puis délai de grâce.
 function Relancer-PCVue {
     param([string]$Raison)
     $pc = $Script:Config.PCVue
@@ -40,25 +87,35 @@ function Relancer-PCVue {
     $raccourci = Resoudre-Chemin $pc.Raccourci
     $e.PCVueArretDepuis = $null
     $e.HDSArretDepuis   = $null
-    $e.GraceJusqua = (Get-Date).AddSeconds($pc.TempoDemarrage_s)
+    # Pendant la relance la surveillance est suspendue (DoEvents laisse tourner la minuterie).
+    $e.GraceJusqua = [datetime]::MaxValue
+    $e.Compte = 'Relance en cours'
 
-    # Sans raccourci valide on n'arrête rien : on ne veut pas tuer PCVue sans pouvoir le relancer.
-    if (-not (Test-Path -LiteralPath $raccourci)) {
-        Ecrire-Journal "Raccourci introuvable : $raccourci. Rien n'a été arrêté ni relancé." 'ERREUR'
-        $e.Niveau = 'erreur'
-        $e.Compte = 'Relance impossible : raccourci introuvable'
-        return
-    }
-
-    Stop-Processus $pc.ProcessusAArreter
     try {
-        Start-Process -FilePath $raccourci -ErrorAction Stop
+        # Sans raccourci valide on n'arrête rien : on ne veut pas tuer PCVue sans pouvoir le relancer.
+        if (-not (Test-Path -LiteralPath $raccourci)) {
+            Ecrire-Journal "Raccourci introuvable : $raccourci. Rien n'a été arrêté ni relancé." 'ERREUR'
+            $e.Niveau = 'erreur'
+            $e.Compte = 'Relance impossible : raccourci introuvable'
+            return
+        }
+
+        Stop-Processus $pc.ProcessusAArreter
+        try {
+            Start-Process -FilePath $raccourci -ErrorAction Stop
+        } catch {
+            Ecrire-Journal "Lancement du raccourci impossible : $($_.Exception.Message)" 'ERREUR'
+            $e.Niveau = 'erreur'
+            return
+        }
         Ecrire-Journal "Raccourci lancé : $raccourci"
         $e.DerniereRelance = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' - ' + $Raison
         $e.Niveau = 'attente'
-    } catch {
-        Ecrire-Journal "Lancement du raccourci impossible : $($_.Exception.Message)" 'ERREUR'
-        $e.Niveau = 'erreur'
-        return
+
+        Valider-FenetreVersion | Out-Null
+    }
+    finally {
+        $e.GraceJusqua = (Get-Date).AddSeconds($pc.TempoDemarrage_s)
+        Ecrire-Journal "Délai de grâce de $($pc.TempoDemarrage_s) s avant de reprendre la surveillance"
     }
 }
