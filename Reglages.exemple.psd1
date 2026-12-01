@@ -1,0 +1,59 @@
+﻿# Reglages.exemple.psd1 - Modèle de réglages (versionné). Les vraies valeurs du site
+# vont dans Reglages.psd1 (copie de ce fichier, NON versionnée). Lancer_Surveillance.cmd
+# fait cette copie automatiquement si Reglages.psd1 n'existe pas.
+#
+# Format : fichier de données PowerShell. Texte entre apostrophes, nombres sans guillemets,
+# $true / $false pour oui / non. Les valeurs 'A_RENSEIGNER' sont à compléter sur le PC de supervision.
+# Un chemin relatif est lu à partir du dossier du projet.
+@{
+    # --- PCVue --------------------------------------------------------------
+    PCVue = @{
+        # Raccourci qui lance PCVue (le nom du projet, le n° de station... sont DANS ce raccourci).
+        Raccourci = 'C:\A_RENSEIGNER\PCVue.lnk'
+
+        # Nom du processus PCVue, sans .exe (Gestionnaire des tâches > Détails). À vérifier.
+        Processus = 'sv32'
+
+        # Processus tués avant de relancer (PCVue seul, ou PCVue + ses satellites).
+        ProcessusAArreter = @('sv32')
+
+        # Secondes pendant lesquelles PCVue doit être arrêté avant de le relancer.
+        TempoArret_s = 60
+
+        # $true : un PCVue qui « ne répond pas » compte comme arrêté.
+        SurveillerNeRepondPas = $true
+
+        # Secondes sans surveillance après une relance (le temps que PCVue démarre).
+        TempoDemarrage_s = 180
+    }
+
+    # --- HDS (surveillé seulement quand PCVue tourne) -----------------------
+    HDS = @{
+        Surveiller = $true
+        # Nom du processus HDS, sans .exe. Tant que c'est 'A_RENSEIGNER', l'HDS n'est pas surveillé
+        # (une ligne le rappelle dans le journal).
+        Processus = 'A_RENSEIGNER'
+        # Secondes d'HDS absent (PCVue tournant) avant de relancer PCVue.
+        TempoArret_s = 120
+    }
+
+    # --- Fenêtre « version supérieure / antérieure » au démarrage de PCVue --
+    FenetreVersion = @{
+        # Morceau du titre de la fenêtre (à confirmer avec une capture sur le PC de supervision).
+        Titre = 'PcVue'
+        # Texte exact du bouton à cliquer pour valider le démarrage.
+        Bouton = 'Oui'
+        # Secondes pendant lesquelles on guette cette fenêtre après le lancement.
+        AttenteMax_s = 120
+    }
+
+    # --- Surveillance -------------------------------------------------------
+    Surveillance = @{
+        # Secondes entre deux contrôles.
+        Periode_s = 5
+        # Dossier des journaux (un fichier AAAA-MM-JJ.log par jour).
+        DossierJournal = 'Journal'
+        # Nombre de jours de journaux conservés.
+        JoursJournalGardes = 30
+    }
+}
