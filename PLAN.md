@@ -1,4 +1,4 @@
-# Plan — PCVue watchdog ("Démarrage PCVue")
+# Plan — PCVue Watchdog (formerly "Démarrage PCVue")
 
 Adapted copy of the plan validated on 2026-12-01. The decisions are dated here; the deviations noticed during the work are noted further down.
 
@@ -10,7 +10,7 @@ On a supervision PC, PCVue may stop or freeze, and the HDS may go down while PCV
 - Interface: all three — background + log, icon near the clock, small status window.
 - "Stopped" = process missing OR "not responding" (each criterion can be enabled in the settings).
 - Version window: click on a named button (window title + button text in the settings).
-- Versioning in the GitHub repository `martinliot/Demarrage_PCVue` (public, branch `main`). The real site values stay in `Settings.psd1`, not tracked; `Settings.example.psd1` is tracked. `Logs\` is excluded too.
+- Versioning in the GitHub repository `martinliot/PCVue_Watchdog` (named `Demarrage_PCVue` until v009; public, branch `main`). The real site values stay in `Settings.psd1`, not tracked; `Settings.example.psd1` is tracked. `Logs\` is excluded too.
 - One step = one commit + one `vNNN` tag + one CHANGELOG line, pushed to `main` (the repository replaces zip archives).
 
 ## How it works
@@ -25,7 +25,7 @@ Autostart: shortcut in the Startup folder of the Windows session (`shell:startup
 
 ## Folder layout
 ```
-Démarrage PCVue\
+PCVue Watchdog\
   README.md  SPECIFICATIONS.md  PLAN.md  CONVENTIONS.md  CHANGELOG.md  CLAUDE.md
   .gitignore                    Settings.psd1, Logs/, Tests/*.lnk, Tests/*.exe (+ old names Reglages.psd1, Journal/)
   Settings.example.psd1         tracked, commented template
@@ -67,6 +67,7 @@ Démarrage PCVue\
   - Found by these tests: the "already running" message of a 2nd instance went to the default `Logs` folder, not to the folder of its settings. Fix: the settings are read before the single-instance check.
   - The development PC now has a real `WAGABOX13 V15.lnk` (PcVue 15.2.11): the standard settings find it.
 - 2026-12-02 — v009, Martin's request: the watchdog goes on hold when PCVue is closed on purpose. Martin chose "wait" (not "quit the watchdog"): grey icon, monitoring resumes alone when PCVue runs again, icon > Resume restarts it. Detection: on a normal exit PcVue writes "Exiting application ..." / "Sortie de l'application ..." in `Trace.log` (texts found in `Bin\msglib.resources` and `Bin\fr\msglib.resources`; a real exit on this PC logged the English text although the start was logged in French). Only a message later than the start of the PCVue seen running by the watchdog counts, so the exit of the previous session never blocks the start at logon. Limits: the "Exit" button of the "Open project" window probably counts as a voluntary close (not checked); other PcVue languages are added in `PCVue.ExitMessages`.
+- 2026-12-02 — v010, Martin's request: English name "PCVue Watchdog" (repository `PCVue_Watchdog`, development folder "PCVue Watchdog", renamed by Martin); deployment and update procedure in the README (zip of a tag, Unblock, `C:\PCVue_Watchdog`). The mutex keeps its French name `Demarrage_PCVue_Surveillance` on purpose: an old and a new version never run together.
 
 ## To be provided by Martin from the supervision PC (not blocking, values go in the settings)
 1. ~~Process names~~ — 2026-12-01: read in PcVue 15.2 (`...\PcVue 15\Bin`): PCVue = `sv32`, HDS = `HDS`

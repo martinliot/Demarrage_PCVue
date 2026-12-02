@@ -1,6 +1,6 @@
 # PCVue Watchdog
 
-PowerShell 5.1 watchdog for a PCVue supervision PC (project folder: "Démarrage PCVue").
+PowerShell 5.1 watchdog for a PCVue supervision PC. Repository `martinliot/PCVue_Watchdog` (former name: "Démarrage PCVue", `Demarrage_PCVue`, until v009).
 
 ## What it is for
 
@@ -14,14 +14,26 @@ PowerShell 5.1 watchdog for a PCVue supervision PC (project folder: "Démarrage 
 
 No site data is in the repository: the standard settings work on every machine; local changes go in `Settings.psd1` (not tracked).
 
-## Step-by-step installation
+## Deployment on a supervision PC (step by step)
 
-1. Copy the project folder to the supervision PC.
-2. Check that the desktop holds exactly ONE PCVue shortcut whose name starts with `WAGABOX` (e.g. `WAGABOXU11.lnk`).
-3. Double-click `Start_Watchdog.cmd`: it creates `Settings.psd1` from `Settings.example.psd1` (nothing to fill in) and starts. An icon appears near the clock (possibly inside the "Show hidden icons" arrow).
-4. Check the log `Logs\YYYY-MM-DD.log`: a line "PCVue found: shortcut ... (PcVue 15.2.11, project '...')". A red icon and "No shortcut" / "Several shortcuts" = fix the desktop (the watchdog re-reads it every few seconds).
-5. Autostart at session logon: double-click `Install_Autostart.cmd` (creates a shortcut in the user's Startup folder). To remove it: `Install_Autostart.cmd remove`.
-6. Tell the operators: closing PCVue normally (its menu or its window) puts the watchdog on hold (grey icon) until PCVue is started again. Icon > Pause is only needed for work where PCVue is killed or crashes on purpose.
+Nothing to fill in: PCVue is found from the `WAGABOX*` shortcut of the desktop.
+
+1. Download the latest version: on https://github.com/martinliot/PCVue_Watchdog/tags, click "zip" under the most recent `vNNN` (link of the form `https://github.com/martinliot/PCVue_Watchdog/archive/refs/tags/vNNN.zip`).
+2. Unblock the zip: right-click > Properties > tick **Unblock** > OK (otherwise Windows shows a security warning at each start).
+3. Extract it to `C:\`, then rename the extracted folder (`PCVue_Watchdog-NNN`) to `C:\PCVue_Watchdog`. Avoid the desktop and OneDrive.
+4. Check that the desktop holds exactly ONE PCVue shortcut whose name starts with `WAGABOX` (e.g. `WAGABOXU11.lnk`).
+5. In the operator's Windows session, double-click `Start_Watchdog.cmd`: it creates `Settings.psd1` from `Settings.example.psd1` and starts. An icon appears near the clock (possibly inside the "Show hidden icons" arrow ^).
+6. Double-click `Install_Autostart.cmd`: the watchdog will start at each session logon (shortcut in the user's Startup folder; `Install_Autostart.cmd remove` removes it).
+7. Check the icon: blue "i" = all is well. Red = "No shortcut" / "Several shortcuts": fix the desktop, the watchdog re-reads it every few seconds. Details in `Logs\YYYY-MM-DD.log` (expected line: "PCVue found: shortcut ... (PcVue 15.2.11, project '...')").
+8. Tell the operators: closing PCVue normally (its menu or its window) puts the watchdog on hold (grey icon) until PCVue is started again, or icon > Resume (which restarts it). A crash is restarted automatically. Icon > Pause is only needed for work where PCVue is killed or crashes on purpose.
+
+## Updating a PC that already runs the watchdog
+
+1. Icon > **Quit**.
+2. Download and unblock the zip of the new version (steps 1 and 2 above).
+3. Copy the content of its folder over the existing folder (e.g. `C:\PCVue_Watchdog`) and replace the files. `Settings.psd1` and `Logs\` are not in the zip: they are kept. Keep the same folder: the autostart shortcut points to it (if the folder moves, run `Install_Autostart.cmd` again).
+4. Add to `Settings.psd1` the settings that are missing, copied from `Settings.example.psd1`: since v008 `MaxRestartsPerHour = 3`, since v009 `ExitMessages = @('Exiting application', "Sortie de l'application")` (both in the `PCVue` section, under `StartupGrace_s`). A missing setting is reported as a WARNING in the log.
+5. Double-click `Start_Watchdog.cmd`.
 
 ## Common tasks (file `Settings.psd1`)
 
