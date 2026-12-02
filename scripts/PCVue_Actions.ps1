@@ -37,6 +37,26 @@ function Test-RecentLogMessage {
     return ($when -gt $After) -and (((Get-Date) - $when).TotalSeconds -le $Recent_s)
 }
 
+# Remembers the start time of the running PCVue (oldest process), to date its log messages.
+function Update-PCVueStart {
+    if (-not $Script:Install -or -not $Script:Install.Process) { return }
+    $first = Get-Process -Name $Script:Install.Process -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
+    if ($first) { $Script:State.PCVueStart = $first.StartTime }
+}
+
+# $true if the PCVue that just disappeared was closed on purpose: on a normal exit (menu, window
+# close) PCVue writes one of PCVue.ExitMessages in its log ("Exiting application ..."); a crash or
+# a kill writes nothing. Only a message written after the start of the PCVue seen running by this
+# watchdog counts: the exit of a previous session never blocks the start of PCVue at logon.
+function Test-ClosedByOperator {
+    $start = $Script:State.PCVueStart
+    if (-not $start -or -not $Script:Install.PCVueLog) { return $false }
+    foreach ($message in @($Script:Config.PCVue.ExitMessages)) {
+        if ($message -and (Test-RecentLogMessage $Script:Install.PCVueLog $message ([int]::MaxValue) $start)) { return $true }
+    }
+    return $false
+}
+
 # Force-stops every process in the list, then waits for them to disappear.
 function Stop-ProcessList {
     param([string[]]$Names)
@@ -177,6 +197,7 @@ function Restart-PCVue {
     if ($Script:Config.HDS.Process -and $Script:Config.HDS.Process -ne 'TO_FILL_IN') { $toStop += $Script:Config.HDS.Process }
     $s.PCVueDownSince = $null
     $s.HDSDownSince   = $null
+    $s.PCVueStart     = $null   # the new PCVue's start time is read during the grace period
     # During the restart the watchdog is suspended (DoEvents lets the timer run).
     $s.GraceUntil = [datetime]::MaxValue
     $s.Countdown = 'Restart in progress'

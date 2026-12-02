@@ -31,6 +31,13 @@
         # restarted (red icon, ERROR in the log) until the oldest of them is one hour old.
         # 0 = no limit.
         MaxRestartsPerHour = 3
+
+        # PCVue closed on purpose by an operator (menu, window close): just before it stops, PCVue
+        # writes one of these messages in its log (HDS.PCVueLog). It is then NOT restarted: grey
+        # icon, until PCVue runs again or icon > Resume (which restarts it). A crash or a kill
+        # writes nothing: PCVue is restarted. Texts of PcVue 15.2 (msglib.resources), add your
+        # language if needed. Empty list = PCVue is always restarted.
+        ExitMessages = @('Exiting application', "Sortie de l'application")
     }
 
     # --- HDS (monitored only when PCVue is running) -------------------------

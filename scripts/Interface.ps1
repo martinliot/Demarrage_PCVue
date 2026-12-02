@@ -2,7 +2,7 @@
 # File loaded by Watchdog.ps1 (dot-sourced). It reads the shared state $Script:State and
 # sends the user's actions back to Watchdog.ps1 (Stop-Watchdog):
 #   icon:   information = all is well, warning = a delay is running, error = restart failed,
-#           question mark = monitoring paused
+#           question mark = monitoring paused, grey disc = PCVue closed on purpose by an operator
 #   menu:   Open status, Pause / Resume, Open log, Open settings, Quit
 #   window: PCVue and HDS states, countdown, last restart, last 20 log lines, Pause button.
 #           Closing the window hides it (monitoring continues).
@@ -72,9 +72,16 @@ function Show-StatusWindow {
     $Script:Window.Activate()
 }
 
-# Pauses or resumes monitoring.
+# Pauses or resumes monitoring. After a PCVue closed by an operator, "Resume" restarts it at once.
 function Switch-Pause {
     $s = $Script:State
+    if ($s.ClosedByOperator) {
+        $s.ClosedByOperator = $false
+        $s.PCVueDownSince = (Get-Date).AddSeconds(-$Script:Config.PCVue.StopDelay_s)
+        Write-Log 'Resume asked after PCVue was closed by an operator: PCVue is restarted'
+        Update-Interface
+        return
+    }
     $s.Pause = -not $s.Pause
     if ($s.Pause) {
         Write-Log 'Monitoring paused: no restart while the pause lasts' 'WARNING'
@@ -91,6 +98,19 @@ function Switch-Pause {
 function Open-InNotepad {
     param([string]$Path)
     if (Test-Path -LiteralPath $Path) { Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$Path`"" }
+}
+
+# Grey disc icon (Windows has no grey system icon), drawn once.
+function New-GreyIcon {
+    if (-not $Script:GreyIcon) {
+        $bitmap = New-Object System.Drawing.Bitmap 16, 16
+        $g = [System.Drawing.Graphics]::FromImage($bitmap)
+        $g.SmoothingMode = 'AntiAlias'
+        $g.FillEllipse([System.Drawing.Brushes]::Gray, 1, 1, 14, 14)
+        $g.Dispose()
+        $Script:GreyIcon = [System.Drawing.Icon]::FromHandle($bitmap.GetHicon())
+    }
+    return $Script:GreyIcon
 }
 
 # Creates the notification icon and its menu, and the status window.
@@ -124,6 +144,7 @@ function Update-Interface {
             'ok'      { [System.Drawing.SystemIcons]::Information }
             'waiting' { [System.Drawing.SystemIcons]::Warning }
             'error'   { [System.Drawing.SystemIcons]::Error }
+            'closed'  { New-GreyIcon }
             default   { [System.Drawing.SystemIcons]::Question }
         }
         $Script:ShownLevel = $level
@@ -131,14 +152,15 @@ function Update-Interface {
     # An icon's text is limited to 63 characters.
     $text = 'PCVue: ' + $s.PCVue + ' - ' + $s.Countdown
     $Script:TrayIcon.Text = $text.Substring(0, [Math]::Min(63, $text.Length))
-    $Script:PauseMenuItem.Text = if ($s.Pause) { 'Resume' } else { 'Pause' }
+    $resume = $s.Pause -or $s.ClosedByOperator
+    $Script:PauseMenuItem.Text = if ($resume) { 'Resume' } else { 'Pause' }
 
     if (-not $Script:Window.Visible) { return }
     $Script:PCVueLabel.Text       = 'PCVue: ' + $s.PCVue + $(if ($s.Install) { '   (' + $s.Install + ')' })
     $Script:HDSLabel.Text         = 'HDS: ' + $s.HDS
     $Script:CountdownLabel.Text   = 'Countdown: ' + $s.Countdown
     $Script:LastRestartLabel.Text = 'Last restart: ' + $s.LastRestart
-    $Script:PauseButton.Text      = if ($s.Pause) { 'Resume' } else { 'Pause monitoring' }
+    $Script:PauseButton.Text      = if ($resume) { 'Resume' } else { 'Pause monitoring' }
     try {
         $lines = Get-Content -LiteralPath (Get-LogPath) -Tail 20 -Encoding UTF8 -ErrorAction Stop
         $Script:LogBox.Text = ($lines -join "`r`n")

@@ -74,6 +74,20 @@ Remove-Item (Join-Path $tests 'WAGABOX_Copy_test.lnk')
 Test-Log 'PCVue found: shortcut' 2 15 'one shortcut again: found'
 Wait-Seconds 3
 
+Say '--- 5b. PCVue closed on purpose, then started again by hand'
+# A normal exit of PCVue writes "Exiting application ..." in its log (here the fake log of the settings).
+$before = Get-LogCount 'Restarting PCVue:'
+$line = (Get-Date).ToString('yyyy\/MM\/dd,HH:mm:ss.fff', [Globalization.CultureInfo]::InvariantCulture) + ',0,T,,0,,155,SV,Exiting application ...'
+Add-Content -LiteralPath (Join-Path $tests 'Logs\FakeTrace.txt') -Value $line
+Get-Process FakePCVue -ErrorAction SilentlyContinue | Stop-Process -Force
+Test-Log 'PCVue closed by an operator' 1 15 'voluntary close detected (exit message in the PCVue log)'
+Wait-Seconds 20
+$extra = (Get-LogCount 'Restarting PCVue:') - $before
+Say $(if ($extra -eq 0) { 'OK    PCVue closed on purpose is not restarted' } else { "FAIL  $extra restart(s) after a voluntary close" })
+Start-Process (Join-Path $tests 'FakePCVue.exe') -ArgumentList ("-NoProfile -ExecutionPolicy Bypass -File `"$tests\Fake_Process.ps1`" -Title `"Fake PCVue`"")
+Test-Log 'PCVue started again: monitoring resumed' 1 15 'PCVue started by hand: monitoring resumed'
+Wait-Seconds 3
+
 Say '--- 6. Anti-loop safeguard (MaxRestartsPerHour = 6, HDS never comes back)'
 $Script:KeepHDS = $false
 Get-Process FakeHDS -ErrorAction SilentlyContinue | Stop-Process -Force

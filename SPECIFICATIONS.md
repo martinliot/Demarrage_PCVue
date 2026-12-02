@@ -21,6 +21,7 @@ A small local application that monitors PCVue and the HDS on a supervision PC an
 | E8b | Anti-loop safeguard: at most `PCVue.MaxRestartsPerHour` restarts in one hour; beyond it, no restart (red icon, ERROR in the log) until the oldest one is one hour old. 0 = no limit. | Hidden simulation: limit reached, no restart after it. |
 | E9 | Three interfaces: background + log, icon near the clock (menu: Open status, Pause/Resume, Open log, Open settings, Quit), small status window (closing = hiding). | Icon visible; the window opens and hides. |
 | E10 | Pause: no restart while the pause lasts. | Pause, close the fake PCVue, nothing happens. |
+| E10b | Martin's request (2026-12-02): "J'aimerais que le programme se désactive lorsqu'on ferme volontairement le logiciel". A PCVue closed on purpose (it wrote one of `PCVue.ExitMessages` in its log after its start) is not restarted: grey icon, until PCVue runs again or icon > Resume (which restarts it). A crash or a kill (no message) is restarted. | Hidden simulation: exit message then close = no restart, manual start = monitoring resumed; real `Trace.log` read. |
 | E11 | Only one watchdog at a time on the PC. | A 2nd instance exits and the log says so. |
 | E12 | Log: one `Logs\YYYY-MM-DD.log` file per day, purged beyond `LogDaysKept`. | Today's file is present. |
 | E13 | No hard-coded parameter in the scripts: everything is in `Settings.psd1`. | Audit (README, "Checks"). |

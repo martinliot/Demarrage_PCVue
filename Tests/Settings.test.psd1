@@ -12,12 +12,14 @@
         StartupGrace_s = 8
         # Hidden-desktop scenario: 4 restarts are tested first, then the limit is reached at 6.
         MaxRestartsPerHour = 6
+        ExitMessages = @('Exiting application', "Sortie de l'application")
     }
     HDS = @{
         Enabled = $true
         Process = 'FakeHDS'
         StopDelay_s = 8
-        PCVueLog = ''
+        # Fake PCVue log, relative to the Tests folder (folder of FakePCVue.exe); written by the scenario.
+        PCVueLog = 'Logs\FakeTrace.txt'
         NoAnswerMessage = 'No answer from HDS process'
         MessageRecent_s = 90
     }

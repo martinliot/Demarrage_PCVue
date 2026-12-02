@@ -4,6 +4,8 @@
 #   1. PCVue missing (or frozen) for StopDelay_s      -> restart
 #   2. PCVue present but HDS missing (or "No answer from HDS process" in the PCVue log)
 #      for StopDelay_s -> stop PCVue (and the HDS), then restart
+#   PCVue closed on purpose by an operator (PCVue.ExitMessages in its log): no restart until
+#   PCVue runs again or icon > Resume.
 # PCVue (shortcut, process, version, log, window texts) is found from the WAGABOX* shortcut on
 # the desktop by PCVue_Install.ps1: zero or several shortcuts = error, nothing is restarted.
 # The actions (test, stop, restart) are in PCVue_Actions.ps1, the log in Log.ps1.
@@ -54,9 +56,11 @@ function Stop-Watchdog {
 }
 
 # Shared state: read by the interface, modified by the decisions and the actions.
-#   Level: 'ok' (all is well), 'waiting' (a delay is running), 'error' (restart failed)
+#   Level: 'ok' (all is well), 'waiting' (a delay is running), 'error' (restart failed),
+#          'closed' (PCVue closed on purpose by an operator)
+#   PCVueStart: start time of the PCVue seen running (to date its messages in its log)
 $Script:State = @{
-    Pause = $false; Level = 'ok'
+    Pause = $false; Level = 'ok'; ClosedByOperator = $false; PCVueStart = $null
     PCVue = 'Unknown'; HDS = 'Unknown'; Countdown = ''; LastRestart = 'None'; Install = ''
     GraceUntil = [datetime]::MinValue
     PCVueDownSince = $null; HDSDownSince = $null
@@ -81,12 +85,8 @@ function Test-HDS {
     # (an HDS restarted on its own runs without PCVue reconnecting to it: test of 2026-12-01).
     $present = (Get-ProcessState $hds.Process) -ne 'Missing'
     $noAnswer = $false
-    if ($present -and $Script:Install.PCVueLog) {
-        $pcvueStart = (Get-Process -Name $Script:Install.Process -ErrorAction SilentlyContinue |
-            Sort-Object StartTime | Select-Object -First 1).StartTime
-        if ($pcvueStart) {
-            $noAnswer = Test-RecentLogMessage $Script:Install.PCVueLog $hds.NoAnswerMessage $hds.MessageRecent_s $pcvueStart
-        }
+    if ($present -and $Script:Install.PCVueLog -and $s.PCVueStart) {
+        $noAnswer = Test-RecentLogMessage $Script:Install.PCVueLog $hds.NoAnswerMessage $hds.MessageRecent_s $s.PCVueStart
     }
     if ($present -and -not $noAnswer) {
         if ($s.HDSDownSince) { Write-Log 'HDS back in service' }
@@ -118,6 +118,7 @@ function Invoke-WatchdogPass {
     if ($s.Pause) { $s.Countdown = 'Monitoring paused'; $s.Level = 'waiting'; return }
     if ($now -lt $s.GraceUntil) {
         if ($s.GraceUntil -eq [datetime]::MaxValue) { return }   # restart in progress
+        Update-PCVueStart
         $remaining = [int]($s.GraceUntil - $now).TotalSeconds
         $s.Countdown = "Grace period after restart: $remaining s left"
         return
@@ -137,9 +138,25 @@ function Invoke-WatchdogPass {
     $s.PCVue = switch ($pcvueState) { 'Missing' { 'Stopped' } 'NotResponding' { 'Not responding' } default { 'Running' } }
     $stopped = ($pcvueState -eq 'Missing') -or ($pcvueState -eq 'NotResponding' -and $pc.WatchNotResponding)
 
+    # PCVue closed on purpose: nothing is restarted until it runs again (or icon > Resume).
+    if ($s.ClosedByOperator) {
+        if ($pcvueState -eq 'Missing') {
+            $s.PCVue = 'Closed by an operator'; $s.HDS = 'Not checked (PCVue stopped)'
+            $s.Countdown = 'Not restarted (icon > Resume to restart it)'; $s.Level = 'closed'
+            return
+        }
+        $s.ClosedByOperator = $false
+        Write-Log 'PCVue started again: monitoring resumed'
+    }
+
     if ($stopped) {
         $s.HDSDownSince = $null
         $s.HDS = 'Not checked (PCVue stopped)'
+        if (-not $s.PCVueDownSince -and $pcvueState -eq 'Missing' -and (Test-ClosedByOperator)) {
+            $s.ClosedByOperator = $true; $s.PCVueStart = $null
+            Write-Log 'PCVue closed by an operator (exit message in its log): it is not restarted. Monitoring resumes when PCVue runs again, or with icon > Resume.' 'WARNING'
+            return
+        }
         if (-not $s.PCVueDownSince) {
             $s.PCVueDownSince = $now
             Write-Log "PCVue: $($s.PCVue). Restarting in $($pc.StopDelay_s) s if it does not come back." 'WARNING'
@@ -153,6 +170,7 @@ function Invoke-WatchdogPass {
 
     if ($s.PCVueDownSince) { Write-Log 'PCVue active again' }
     $s.PCVueDownSince = $null
+    Update-PCVueStart
 
     if (Test-HDS) { Restart-PCVue "HDS $([char]::ToLower($s.HDS[0]) + $s.HDS.Substring(1)) for $($Script:Config.HDS.StopDelay_s) s while PCVue is running"; return }
     if (-not $s.HDSDownSince) { $s.Countdown = 'All is well'; $s.Level = 'ok' }
@@ -184,6 +202,9 @@ try {
     Write-Log "Watchdog started (settings: $Settings)"
     if (-not $Script:Config.PCVue.ContainsKey('MaxRestartsPerHour')) {
         Write-Log 'PCVue.MaxRestartsPerHour missing from the settings: no restart limit (see Settings.example.psd1)' 'WARNING'
+    }
+    if (-not $Script:Config.PCVue.ContainsKey('ExitMessages')) {
+        Write-Log 'PCVue.ExitMessages missing from the settings: a PCVue closed on purpose is restarted too (see Settings.example.psd1)' 'WARNING'
     }
 
     $Script:Timer = New-Object System.Windows.Forms.Timer
