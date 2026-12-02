@@ -26,6 +26,11 @@
 
         # Seconds without monitoring after a restart (the time PCVue takes to start).
         StartupGrace_s = 180
+
+        # Anti-loop safeguard: at most this number of restarts in one hour. Beyond it, nothing is
+        # restarted (red icon, ERROR in the log) until the oldest of them is one hour old.
+        # 0 = no limit.
+        MaxRestartsPerHour = 3
     }
 
     # --- HDS (monitored only when PCVue is running) -------------------------

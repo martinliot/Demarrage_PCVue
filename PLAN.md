@@ -60,6 +60,12 @@ Démarrage PCVue\
 - 2026-12-01 — Project translated to English (UI, logs, settings keys, file names) at Martin's request; old Reglages.psd1 and Journal\ kept untracked on disk.
 - 2026-12-01 — WAGABOXU11 test: no "Open project" window on this PC (project format `CurrentFormat` 15200 in `.svproject` = PcVue 15.2 installed); the window appears on a machine whose PcVue version differs from the project. The click on the real window is still to be checked there.
 - 2026-12-01 — Standard install (v007), Martin's answers: the shortcut is the only `WAGABOX*.lnk` on the session desktop or the public desktop; several or none = error, nothing restarted (no guess). The PcVue version (15, 15.2, 16) is deduced from the shortcut target: process = exe name, log = `Bin\Log Files\Trace.log`, version read from the exe. The version window texts are read in the language files of that PcVue (`svui.dll` + `<language>\svui.resources.dll`, keys `OpenProjectTitle` / `OpenProjectStartButton`, all languages) and the settings lists are added. Limit: .NET cannot load two files with the same name in one process, so if the shortcut moves to another PcVue version while the watchdog runs, the settings lists are used until the watchdog is restarted (warning in the log). Only PcVue 15.2 is installed on the development PC: 15.0 and 16 are not tested.
+- 2026-12-02 — v008, at Martin's request ("finish all the tests and apply the fixes"):
+  - Anti-loop safeguard `PCVue.MaxRestartsPerHour` (default 3, sliding hour, 0 = no limit; missing in old settings = no limit + warning). It counts PCVue and HDS restarts alike.
+  - Tests without any window: the full simulation runs on a second Windows desktop that is never shown (`Tests\Run_Hidden_Simulation.ps1`). Processes started there, even through a `.lnk`, stay there (checked with a window-less probe).
+  - Found by these tests: on that desktop UI Automation sees the WinForms buttons as "panes" without Invoke. Fix: a descendant whose window class contains "button" is accepted, and it is clicked by the `BM_CLICK` message when Invoke is missing (still no mouse or keyboard).
+  - Found by these tests: the "already running" message of a 2nd instance went to the default `Logs` folder, not to the folder of its settings. Fix: the settings are read before the single-instance check.
+  - The development PC now has a real `WAGABOX13 V15.lnk` (PcVue 15.2.11): the standard settings find it.
 
 ## To be provided by Martin from the supervision PC (not blocking, values go in the settings)
 1. ~~Process names~~ — 2026-12-01: read in PcVue 15.2 (`...\PcVue 15\Bin`): PCVue = `sv32`, HDS = `HDS`
@@ -68,7 +74,7 @@ Démarrage PCVue\
 3. ~~Screenshot of the version window~~ — 2026-12-01: Martin's screenshot ("Open project", buttons "Start" / "Exit = 89"); French texts read in PcVue 15.2 resources (`Bin\fr\svui.resources.dll`): "Ouvrir un projet", "&Démarrer" / "&Quitter". The Exit button counts down and closes PCVue if nobody clicks. Title and Button are now lists (v006).
 
 ## Proposal (to be validated, not requested, NOT implemented)
-- Anti-loop safeguard: beyond `MaxRestartsPerHour` (e.g. 3), no more attempts and the icon turns to error.
+- None at the moment. (The anti-loop safeguard was implemented in v008, see the dated decisions.)
 
 ## Verification (on this PC, without PCVue)
 See the "Tests already done" section of the README.

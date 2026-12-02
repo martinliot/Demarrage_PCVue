@@ -164,13 +164,11 @@ function Invoke-WatchdogPass {
 $Script:LogFolder = Join-Path $Script:Root 'Logs'   # replaced after the settings are read
 $Script:DaysKept = 30
 
-# Only one watchdog at a time on this PC.
-# The mutex name is kept in French so that old and new versions never run together.
+# Only one watchdog at a time on this PC (checked after reading the settings, so that the
+# message goes to the log folder of the settings). The mutex name is kept in French so that
+# old and new versions never run together.
 $Script:Lock = New-Object System.Threading.Mutex($false, 'Local\Demarrage_PCVue_Surveillance')
-if (-not $Script:Lock.WaitOne(0)) {
-    Write-Log 'A watchdog is already running: this second instance exits.' 'WARNING'
-    exit 1
-}
+$Script:LockOwned = $false
 
 try {
     if (-not $Settings) { $Settings = Join-Path $Script:Root 'Settings.psd1' }
@@ -178,7 +176,15 @@ try {
     $Script:Config = Read-Settings $Script:SettingsPath
     $Script:LogFolder = Resolve-ProjectPath $Script:Config.Watchdog.LogFolder
     $Script:DaysKept = $Script:Config.Watchdog.LogDaysKept
+    if (-not $Script:Lock.WaitOne(0)) {
+        Write-Log 'A watchdog is already running: this second instance exits.' 'WARNING'
+        exit 1
+    }
+    $Script:LockOwned = $true
     Write-Log "Watchdog started (settings: $Settings)"
+    if (-not $Script:Config.PCVue.ContainsKey('MaxRestartsPerHour')) {
+        Write-Log 'PCVue.MaxRestartsPerHour missing from the settings: no restart limit (see Settings.example.psd1)' 'WARNING'
+    }
 
     $Script:Timer = New-Object System.Windows.Forms.Timer
     $Script:Timer.Interval = [int]($Script:Config.Watchdog.Period_s * 1000)
@@ -197,7 +203,9 @@ catch {
     exit 2
 }
 finally {
-    Close-Interface
-    Write-Log 'Watchdog stopped'
-    $Script:Lock.ReleaseMutex()
+    if ($Script:LockOwned) {
+        Close-Interface
+        Write-Log 'Watchdog stopped'
+        $Script:Lock.ReleaseMutex()
+    }
 }

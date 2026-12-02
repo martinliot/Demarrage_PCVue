@@ -10,6 +10,8 @@
         StopDelay_s = 8
         WatchNotResponding = $true
         StartupGrace_s = 8
+        # Hidden-desktop scenario: 4 restarts are tested first, then the limit is reached at 6.
+        MaxRestartsPerHour = 6
     }
     HDS = @{
         Enabled = $true

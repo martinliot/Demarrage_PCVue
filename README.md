@@ -19,6 +19,7 @@ No site data is in the repository: the standard settings work on every machine; 
 3. Double-click `Start_Watchdog.cmd`: it creates `Settings.psd1` from `Settings.example.psd1` (nothing to fill in) and starts. An icon appears near the clock (possibly inside the "Show hidden icons" arrow).
 4. Check the log `Logs\YYYY-MM-DD.log`: a line "PCVue found: shortcut ... (PcVue 15.2.11, project '...')". A red icon and "No shortcut" / "Several shortcuts" = fix the desktop (the watchdog re-reads it every few seconds).
 5. Autostart at session logon: double-click `Install_Autostart.cmd` (creates a shortcut in the user's Startup folder). To remove it: `Install_Autostart.cmd remove`.
+6. Tell the operators: before closing PCVue on purpose (maintenance, update), icon > Pause, otherwise PCVue is restarted after `StopDelay_s`; then icon > Resume.
 
 ## Common tasks (file `Settings.psd1`)
 
@@ -31,6 +32,7 @@ No site data is in the repository: the standard settings work on every machine; 
 | Switch HDS monitoring on or off | `HDS.Enabled` |
 | Detect an HDS that is present but no longer answers PCVue | `HDS.PCVueLog` (`Log Files\Trace.log`, relative to the PcVue Bin folder; empty = check disabled), `HDS.NoAnswerMessage`, `HDS.MessageRecent_s` |
 | Whether a "not responding" PCVue counts as stopped | `PCVue.WatchNotResponding` |
+| The maximum number of restarts per hour (anti-loop safeguard; beyond it: red icon, no restart until the oldest one is one hour old; 0 = no limit) | `PCVue.MaxRestartsPerHour` |
 | The texts of the version window | Read in PcVue: `VersionDialog.ResourceFile` (`svui.dll`), `TitleKey`, `ButtonKey`; added texts: `VersionDialog.Title`, `VersionDialog.Button`; `VersionDialog.MaxWait_s` for how long it is watched |
 | The grace delay after a restart | `PCVue.StartupGrace_s` |
 | The time between two checks | `Watchdog.Period_s` |
@@ -56,15 +58,21 @@ Only needed for the HDS (`HDS.Process`; the PCVue process comes from the shortcu
 | `scripts\Interface.ps1` | Notification icon, menu, status window. |
 | `scripts\Log.ps1` | Writing the log `Logs\YYYY-MM-DD.log` and purging old ones. |
 | `Tests\Settings.test.psd1` | Settings with short delays for the tests. |
+| `Tests\Run_Hidden_Simulation.ps1` | Runs `Hidden_Scenario.ps1` on a hidden Windows desktop: full test without any window on the screen. |
+| `Tests\Hidden_Scenario.ps1` | The scenario: real watchdog, fake PCVue, fake HDS, version window, anti-loop, single instance; result in `Tests\Logs\Simulation_result.txt`. |
 | `Tests\Prepare_Tests.ps1` | Creates fake processes (copies of powershell.exe) and the test shortcut. |
 | `Tests\Fake_Process.ps1` | Fake PCVue window; `-FreezeAfter_s` simulates "not responding". |
 | `Tests\Fake_Version_Dialog.ps1` | Copy of the "Open project" version window (Start / Exit), then fake PCVue. |
 
 Documents: `SPECIFICATIONS.md`, `PLAN.md`, `CONVENTIONS.md`, `CHANGELOG.md`, `CLAUDE.md`.
 
-## Test on this PC (step-by-step procedure, to be run by Martin)
+## Invisible test (no window, the PC stays usable)
 
-These tests open windows and drive buttons: do them when the PC is free. They do not use the real PCVue.
+`powershell -ExecutionPolicy Bypass -File Tests\Run_Hidden_Simulation.ps1` (about 4 minutes). Everything runs on a second Windows desktop that is never shown: watchdog, fake PCVue, fake HDS, "Open project" window. It prints one OK / FAIL line per check (also in `Tests\Logs\Simulation_result.txt`). Checks: restart of a missing, closed or frozen PCVue, "Start" clicked in the version window, missing HDS, two WAGABOX shortcuts, anti-loop limit, single instance. Not covered: the icon and the status window (no taskbar on that desktop).
+
+## Visible test on this PC (step-by-step procedure, to be run by Martin)
+
+These tests open windows and drive buttons: do them when the PC is free. They do not use the real PCVue. Mostly useful for the icon, the status window and Pause.
 
 1. Open PowerShell in the project folder and run `Tests\Prepare_Tests.ps1` (creates `FakePCVue.exe`, `FakeHDS.exe`, `WAGABOX_FakePCVue_test.lnk`, not tracked).
 2. Start the test watchdog: `powershell -ExecutionPolicy Bypass -File scripts\Watchdog.ps1 -Settings Tests\Settings.test.psd1`.
@@ -81,4 +89,4 @@ These tests open windows and drive buttons: do them when the PC is free. They do
 
 See CHANGELOG.md and PLAN.md. Results taken from the log: restart after a stop, restart on missing HDS, freeze ("Not responding"), version window confirmation, pause without restart, opening of the status window, single instance, log purge, "HDS not configured" message. The context menu was tried off-screen (code only, without a window).
 
-These tests were done with the French version of the project; the translation to English (v005) was checked only invisibly (syntax, settings keys, functions on simulated values). Run the procedure above once to confirm the real behaviour.
+2026-12-02 (v008): the invisible test passes entirely (all the checks above). The standard settings find the real `WAGABOX13 V15.lnk` of this PC (PcVue 15.2.11, process sv32, version window texts read in 11 languages). Not tested on this PC: the icon and Pause since v005 (visible procedure above), PcVue 15.0 and 16 (not installed), the real PcVue "Open project" window (it only appears on a machine whose PcVue version differs from the project).

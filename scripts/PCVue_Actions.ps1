@@ -6,6 +6,12 @@
 #   Write-Log, Resolve-ProjectPath, Update-Interface   (Log.ps1, Watchdog.ps1, Interface.ps1)
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+# Windows message sent to a button that UI Automation cannot click (see Invoke-Button).
+Add-Type -Namespace Watchdog -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);'
+
+# Times of the restarts of the last hour (anti-loop safeguard, see Test-RestartAllowed).
+$Script:RestartTimes = New-Object System.Collections.ArrayList
+$Script:LimitReported = $false
 
 # Returns 'Missing', 'NotResponding' or 'Ok' for a process name (without .exe).
 function Get-ProcessState {
@@ -61,10 +67,11 @@ function Test-NameContains {
 # from their start, so "Start" also matches "&Start". The window is searched among the desktop
 # windows and, for the windows of the $ProcessName process, among their child windows (a dialog
 # owned by PCVue may sit under its main window). Returns the button, or $null.
+# A Win32 button may be seen by UI Automation as a plain "pane" (seen on a second desktop,
+# 2026-12-02): its window class (...BUTTON...) is then used to recognise it.
 function Find-WindowButton {
     param([string[]]$Titles, [string[]]$Buttons, [string]$ProcessName)
     $ae = [System.Windows.Automation.AutomationElement]
-    $isButton = New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
     $isWindow = New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
     $pids = @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | ForEach-Object Id)
 
@@ -77,8 +84,9 @@ function Find-WindowButton {
     }
     foreach ($window in $candidates) {
         if (-not (Test-NameContains $window.Current.Name $Titles)) { continue }
-        foreach ($b in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isButton)) {
-            if (Test-ButtonName $b.Current.Name $Buttons) { return $b }
+        foreach ($b in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+            $isButton = $b.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -or $b.Current.ClassName -match 'button'
+            if ($isButton -and (Test-ButtonName $b.Current.Name $Buttons)) { return $b }
         }
     }
     return $null
@@ -95,6 +103,17 @@ function Test-ButtonName {
     return $false
 }
 
+# Clicks a button without mouse or keyboard: UI Automation "Invoke", or else the Windows
+# message BM_CLICK posted to the button (when UI Automation offers no Invoke for it).
+function Invoke-Button {
+    param($Button)
+    $pattern = $null
+    if ($Button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); return }
+    $handle = $Button.Current.NativeWindowHandle
+    if (-not $handle) { throw 'the button can be neither invoked nor reached by its window' }
+    if (-not [Watchdog.Native]::PostMessage([IntPtr]$handle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)) { throw 'BM_CLICK not sent' }
+}
+
 # After the launch: watches for VersionDialog.MaxWait_s seconds for the "higher / lower version"
 # window and clicks its button. While waiting, the interface stays alive (DoEvents).
 # Returns $true if the button was clicked.
@@ -109,7 +128,7 @@ function Confirm-VersionDialog {
         if ($button) {
             $name = $button.Current.Name
             try {
-                $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Invoke-Button $button
                 Write-Log "Version window confirmed: button '$name' clicked"
                 return $true
             } catch {
@@ -124,12 +143,31 @@ function Confirm-VersionDialog {
     return $false
 }
 
+# $true if a restart is allowed now. After PCVue.MaxRestartsPerHour restarts in the last hour
+# (0 or missing = no limit), nothing is restarted until the oldest of them is one hour old:
+# a PCVue that crashes at each start is not restarted in a loop. Red icon while it lasts.
+function Test-RestartAllowed {
+    $max = [int]$Script:Config.PCVue.MaxRestartsPerHour
+    $hourAgo = (Get-Date).AddHours(-1)
+    while ($Script:RestartTimes.Count -gt 0 -and $Script:RestartTimes[0] -lt $hourAgo) { $Script:RestartTimes.RemoveAt(0) }
+    if ($max -le 0 -or $Script:RestartTimes.Count -lt $max) { $Script:LimitReported = $false; return $true }
+    $next = ([datetime]$Script:RestartTimes[0]).AddHours(1)
+    $Script:State.Level = 'error'
+    $Script:State.Countdown = "Restart limit reached ($max per hour): next attempt at $($next.ToString('HH:mm'))"
+    if (-not $Script:LimitReported) {
+        Write-Log "$max restarts in the last hour: no restart before $($next.ToString('HH:mm:ss')). Check PCVue." 'ERROR'
+        $Script:LimitReported = $true
+    }
+    return $false
+}
+
 # Full restart: stop the processes, launch the shortcut, confirm the version window,
 # then grace period.
 function Restart-PCVue {
     param([string]$Reason)
     $pc = $Script:Config.PCVue
     $s  = $Script:State
+    if (-not (Test-RestartAllowed)) { return }
     Write-Log "Restarting PCVue: $Reason" 'WARNING'
 
     # Shortcut and process found on the desktop (PCVue_Install.ps1); the HDS is stopped too
@@ -152,6 +190,7 @@ function Restart-PCVue {
             return
         }
 
+        [void]$Script:RestartTimes.Add((Get-Date))
         Stop-ProcessList $toStop
         try {
             Start-Process -FilePath $shortcut -ErrorAction Stop
